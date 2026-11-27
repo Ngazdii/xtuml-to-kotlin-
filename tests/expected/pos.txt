@@ -1,0 +1,22 @@
+WARNING W001 [Cashier] Cashier: 3 event diterima tanpa tujuan transisi (Idle: startShift; OnDuty: createTransaction, endShift)
+WARNING W001 [Transaction] Transaction: 10 event diterima tanpa tujuan transisi (Open: addItem, removeItem, finalize, cancel; InProgress: addItem, removeItem, finalize, cancel; AwaitingPayment: paymentReceived, cancel)
+WARNING W001 [Product] Product: 2 event diterima tanpa tujuan transisi (Available: stockDepleted; OutOfStock: stockReplenished)
+WARNING W001 [User] User: 2 event diterima tanpa tujuan transisi (Active: deactivate; Inactive: activate)
+WARNING W001 [Session] Session: 2 event diterima tanpa tujuan transisi (Active: expire, logout)
+WARNING W001 [PurchaseOrder] PurchaseOrder: 4 event diterima tanpa tujuan transisi (Pending: approve, cancel; Approved: receive, cancel)
+WARNING W001 [Supplier] Supplier: 2 event diterima tanpa tujuan transisi (Active: deactivate; Inactive: activate)
+WARNING W002 [Cashier] Cashier: 1 operasi tanpa body (1 wrapper, 0 stub, 0 TODO)
+WARNING W002 [Transaction] Transaction: 5 operasi tanpa body (4 wrapper, 0 stub, 1 TODO)
+WARNING W002 [TransactionItem] TransactionItem: 1 operasi tanpa body (0 wrapper, 0 stub, 1 TODO)
+WARNING W002 [Product] Product: 2 operasi tanpa body (0 wrapper, 1 stub, 1 TODO)
+WARNING W002 [User] User: 2 operasi tanpa body (0 wrapper, 1 stub, 1 TODO)
+WARNING W002 [Role] Role: 2 operasi tanpa body (0 wrapper, 2 stub, 0 TODO)
+WARNING W002 [Session] Session: 2 operasi tanpa body (1 wrapper, 0 stub, 1 TODO)
+WARNING W002 [PurchaseOrder] PurchaseOrder: 3 operasi tanpa body (0 wrapper, 3 stub, 0 TODO)
+WARNING W002 [Supplier] Supplier: 1 operasi tanpa body (0 wrapper, 1 stub, 0 TODO)
+WARNING W007 [Transaction] Transaction: event "TransactionCreated" (TXN6) terdefinisi tetapi tidak dipakai state mana pun
+WARNING W007 [Transaction] Transaction: event "ItemAdded" (TXN7) terdefinisi tetapi tidak dipakai state mana pun
+WARNING W007 [Transaction] Transaction: event "ItemRemoved" (TXN8) terdefinisi tetapi tidak dipakai state mana pun
+WARNING W007 [Transaction] Transaction: event "TransactionCompleted" (TXN9) terdefinisi tetapi tidak dipakai state mana pun
+WARNING W007 [Transaction] Transaction: event "TransactionCancelled" (TXN10) terdefinisi tetapi tidak dipakai state mana pun
+WARNING W007 [PurchaseOrder] PurchaseOrder: event "OrderCreated" (PO4) terdefinisi tetapi tidak dipakai state mana pun

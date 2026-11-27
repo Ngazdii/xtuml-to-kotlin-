@@ -1,0 +1,1 @@
+WARNING W002 [Payment] Payment: 2 operasi tanpa body (0 wrapper, 2 stub, 0 TODO)

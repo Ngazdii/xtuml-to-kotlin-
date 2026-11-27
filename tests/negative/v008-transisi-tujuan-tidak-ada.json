@@ -1,0 +1,29 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-v008",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "C1",
+      "class_name": "Thing",
+      "KL": "THG",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "A",
+          "action": "",
+          "state_event": [{ "event": "Ping", "to": "Ghost" }]
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "events": [
+    { "event_id": "E1", "class_id": "C1", "event_name": "Ping", "parameters": [] }
+  ]
+}

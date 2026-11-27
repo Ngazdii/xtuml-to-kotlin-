@@ -1,0 +1,20 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-v004",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "C1",
+      "class_name": "Thing",
+      "KL": "THG",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "intger" }
+      ],
+      "operations": [],
+      "states": []
+    }
+  ],
+  "relationships": [],
+  "events": []
+}

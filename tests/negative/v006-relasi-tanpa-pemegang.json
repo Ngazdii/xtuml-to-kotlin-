@@ -1,0 +1,43 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-v006",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "C1",
+      "class_name": "Alpha",
+      "KL": "ALP",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "C2",
+      "class_name": "Beta",
+      "KL": "BET",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "C1",
+      "from_class_role": "a",
+      "from_class_multiplicity": "1",
+      "to_class": "C2",
+      "to_class_role": "b",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    }
+  ],
+  "events": []
+}

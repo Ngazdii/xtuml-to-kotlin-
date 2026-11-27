@@ -1,0 +1,34 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-t006",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "M1",
+      "class_name": "Machine",
+      "KL": "MCH",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Idle",
+          "action": "generate E1:Go() to self;",
+          "state_event": [{ "event": "Go", "to": "Idle" }]
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "events": [
+    {
+      "event_id": "E1",
+      "class_id": "M1",
+      "event_name": "Go",
+      "parameters": ["x: integer"]
+    }
+  ]
+}

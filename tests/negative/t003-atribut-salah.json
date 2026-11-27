@@ -1,0 +1,23 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-t003",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "P1",
+      "class_name": "Product",
+      "KL": "PRD",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" },
+        { "attribute_type": "descriptive_attribute", "attribute_name": "stock", "data_type": "integer" }
+      ],
+      "operations": [
+        { "signature": "check()", "action": "assign self.stok = 1;" }
+      ],
+      "states": []
+    }
+  ],
+  "relationships": [],
+  "events": []
+}

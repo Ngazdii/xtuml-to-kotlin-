@@ -1,0 +1,27 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-t010",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "T1",
+      "class_name": "Thing",
+      "KL": "THG",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Idle",
+          "action": "assign x = rcvd_evt.amount;",
+          "state_event": []
+        }
+      ]
+    }
+  ],
+  "relationships": [],
+  "events": []
+}

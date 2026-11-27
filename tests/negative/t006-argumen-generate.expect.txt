@@ -1,0 +1,1 @@
+ERROR T006 [Machine.state.Idle 1:1] jumlah argumen tidak cocok: diharapkan 1, ditemukan 0

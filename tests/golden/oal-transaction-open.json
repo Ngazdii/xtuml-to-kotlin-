@@ -1,0 +1,111 @@
+[
+  {
+    "type": "Assign",
+    "pos": {
+      "line": 1,
+      "col": 1
+    },
+    "target": {
+      "type": "Attr",
+      "pos": {
+        "line": 1,
+        "col": 8
+      },
+      "obj": "self",
+      "attr": "status"
+    },
+    "value": {
+      "type": "Str",
+      "pos": {
+        "line": 1,
+        "col": 22
+      },
+      "ty": "string",
+      "value": "Open"
+    }
+  },
+  {
+    "type": "Assign",
+    "pos": {
+      "line": 2,
+      "col": 1
+    },
+    "target": {
+      "type": "Attr",
+      "pos": {
+        "line": 2,
+        "col": 8
+      },
+      "obj": "self",
+      "attr": "createdAt"
+    },
+    "value": {
+      "type": "CurrentTime",
+      "pos": {
+        "line": 2,
+        "col": 25
+      },
+      "ty": "datetime"
+    }
+  },
+  {
+    "type": "CallStmt",
+    "pos": {
+      "line": 3,
+      "col": 1
+    },
+    "call": {
+      "type": "Call",
+      "pos": {
+        "line": 3,
+        "col": 1
+      },
+      "ty": "unknown",
+      "target": {
+        "type": "Bridge",
+        "entity": "LOG",
+        "pos": {
+          "line": 3,
+          "col": 1
+        }
+      },
+      "name": "log_info",
+      "args": {
+        "named": false,
+        "items": [
+          {
+            "name": null,
+            "value": {
+              "type": "Binary",
+              "pos": {
+                "line": 3,
+                "col": 15
+              },
+              "ty": "string",
+              "op": "+",
+              "left": {
+                "type": "Str",
+                "pos": {
+                  "line": 3,
+                  "col": 15
+                },
+                "ty": "string",
+                "value": "Transaction created: "
+              },
+              "right": {
+                "type": "Attr",
+                "pos": {
+                  "line": 3,
+                  "col": 41
+                },
+                "ty": "string",
+                "obj": "self",
+                "attr": "receiptNumber"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,49 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-t004",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "M1",
+      "class_name": "Machine",
+      "KL": "MCH",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Idle",
+          "action": "select one e related by self->EXT[R1];",
+          "state_event": []
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "E1",
+      "class_name": "External",
+      "KL": "EXT",
+      "is_external": true,
+      "attributes": [],
+      "operations": [],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "M1",
+      "to_class": "E1",
+      "from_class_role": "machine",
+      "to_class_role": "external",
+      "from_class_multiplicity": "1",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    }
+  ],
+  "events": []
+}

@@ -1,0 +1,516 @@
+{
+  "type": "subsystem",
+  "sub_id": "vm1",
+  "sub_name": "vending_machine_qris",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "1",
+      "class_name": "Product",
+      "KL": "PRD",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "productCode",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "name",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "price",
+          "data_type": "real"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "stock",
+          "data_type": "integer"
+        }
+      ],
+      "operations": [
+        {
+          "signature": "isAvailable(): boolean",
+          "action": "return self.stock > 0;"
+        },
+        {
+          "signature": "reduceStock()",
+          "action": "assign self.stock = self.stock - 1;"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "2",
+      "class_name": "VendingMachine",
+      "KL": "VM",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "machineId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "selectedProductCode",
+          "data_type": "inst_ref<Product>",
+          "related_class_id": "1",
+          "related_class_name": "Product",
+          "relationship_id": "R1"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "uiScreenId",
+          "data_type": "inst_ref<UserInterface>",
+          "related_class_id": "3",
+          "related_class_name": "UserInterface",
+          "relationship_id": "R2"
+        }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Idle",
+          "state_event": [
+            {
+              "event": "ProductSelected",
+              "to": "CheckingStock"
+            }
+          ],
+          "action": "select one ui related by self->UI[R2];\nif (not_empty ui)\n  ui.showMessage(message: \"Ready. Please select a product.\");\nend if;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "CheckingStock",
+          "state_event": [
+            {
+              "event": "StockAvailable",
+              "to": "WaitingPayment"
+            },
+            {
+              "event": "StockEmpty",
+              "to": "OutOfStock"
+            },
+            {
+              "event": "Reset",
+              "to": "Idle"
+            }
+          ],
+          "action": "select any p from instances of PRD where (selected.productCode == rcvd_evt.p_productCode);\nif (not_empty p)\n  relate self to p across R1;\n  if (p.isAvailable())\n    generate VM2:StockAvailable() to self;\n  else\n    generate VM3:StockEmpty() to self;\n  end if;\nelse\n  select one ui related by self->UI[R2];\n  if (not_empty ui)\n    ui.showError(error_msg: \"Product not found\");\n  end if;\n  generate VM7:Reset() to self;\nend if;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "OutOfStock",
+          "state_event": [
+            {
+              "event": "Reset",
+              "to": "Idle"
+            }
+          ],
+          "action": "select one ui related by self->UI[R2];\nif (not_empty ui)\n  ui.showMessage(message: \"Out of stock. Please select another item.\");\nend if;\nselect one p related by self->PRD[R1];\nif (not_empty p)\n  unrelate self from p across R1;\nend if;\ngenerate VM7:Reset() to self;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "WaitingPayment",
+          "state_event": [
+            {
+              "event": "PaymentSuccess",
+              "to": "Dispensing"
+            },
+            {
+              "event": "PaymentFailed",
+              "to": "PaymentError"
+            }
+          ],
+          "action": "select one p related by self->PRD[R1];\nif (not_empty p)\n  create object instance t of TXN;\n  assign t.amount = p.price;\n  assign t.status = \"Pending\";\n  relate self to t across R3;\n  PS::createQR(txn: t);\n  select one ui related by self->UI[R2];\n  if (not_empty ui)\n    ui.showQR();\n  end if;\nelse\n  generate VM5:PaymentFailed() to self;\nend if;"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Dispensing",
+          "state_event": [
+            {
+              "event": "ItemDispensed",
+              "to": "Idle"
+            }
+          ],
+          "action": "select one t related by self->TXN[R3];\nif (not_empty t)\n  t.markCompleted();\n  unrelate self from t across R3;\n  delete object instance t;\nend if;\nDSP::activateMotor();\nselect one p related by self->PRD[R1];\nif (not_empty p)\n  p.reduceStock();\n  IS::updateStock(productCode: p.productCode, newStock: p.stock);\n  unrelate self from p across R1;\nend if;\nselect one ui related by self->UI[R2];\nif (not_empty ui)\n  ui.showMessage(message: \"Item dispensed. Thank you!\");\nend if;\ngenerate VM6:ItemDispensed() to self;"
+        },
+        {
+          "state_id": "6",
+          "state_name": "PaymentError",
+          "state_event": [
+            {
+              "event": "Reset",
+              "to": "Idle"
+            }
+          ],
+          "action": "select one ui related by self->UI[R2];\nif (not_empty ui)\n  ui.showError(error_msg: \"Payment failed. Transaction canceled.\");\nend if;\nselect one t related by self->TXN[R3];\nif (not_empty t)\n  unrelate self from t across R3;\n  delete object instance t;\nend if;\nselect one p related by self->PRD[R1];\nif (not_empty p)\n  unrelate self from p across R1;\nend if;\ngenerate VM7:Reset() to self;"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "3",
+      "class_name": "UserInterface",
+      "KL": "UI",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "screenId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "displayStatus",
+          "data_type": "string",
+          "default_value": "Ready"
+        }
+      ],
+      "operations": [
+        {
+          "signature": "showMessage(message: string)",
+          "action": "assign self.displayStatus = param.message;\nLOG::log_info(param.message);"
+        },
+        {
+          "signature": "showError(error_msg: string)",
+          "action": "assign self.displayStatus = param.error_msg;\nLOG::log_error(param.error_msg);"
+        },
+        {
+          "signature": "showQR()",
+          "action": "LOG::log_info(\"QRIS code displayed\");"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "4",
+      "class_name": "Transaction",
+      "KL": "TXN",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "transactionId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "vendingMachineId",
+          "data_type": "inst_ref<VendingMachine>",
+          "related_class_id": "2",
+          "related_class_name": "VendingMachine",
+          "relationship_id": "R3"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "amount",
+          "data_type": "real"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "string",
+          "default_value": "Pending"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "timestamp",
+          "data_type": "datetime"
+        }
+      ],
+      "operations": [
+        {
+          "signature": "markCompleted()",
+          "action": "assign self.status = \"Completed\";"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "5",
+      "class_name": "Payment",
+      "KL": "PAY",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "paymentId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "transactionId",
+          "data_type": "inst_ref<Transaction>",
+          "related_class_id": "4",
+          "related_class_name": "Transaction",
+          "relationship_id": "R4"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "qrisCode",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "amount",
+          "data_type": "real"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "string",
+          "default_value": "Waiting"
+        }
+      ],
+      "operations": [
+        "generateQRIS()",
+        "verifyQRIS()"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "6",
+      "class_name": "PaymentService",
+      "KL": "PS",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "createQR(txn: inst_ref<Transaction>)",
+        "validatePayment()"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "7",
+      "class_name": "InventoryService",
+      "KL": "IS",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "updateStock(productCode: string, newStock: integer)",
+        "getStockStatus()"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "8",
+      "class_name": "Dispenser",
+      "KL": "DSP",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "activateMotor()"
+      ],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "selects",
+      "from_class_multiplicity": "0_star",
+      "to_class": "1",
+      "to_class_role": "is_selected_by",
+      "to_class_multiplicity": "0_1",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R2",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "interacts_through",
+      "from_class_multiplicity": "1",
+      "to_class": "3",
+      "to_class_role": "is_used_by",
+      "to_class_multiplicity": "1",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R3",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "records",
+      "from_class_multiplicity": "1",
+      "to_class": "4",
+      "to_class_role": "is_recorded_by",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R4",
+      "type": "binary",
+      "from_class": "4",
+      "from_class_role": "is_paid_by",
+      "from_class_multiplicity": "1",
+      "to_class": "5",
+      "to_class_role": "pays",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    }
+  ],
+  "events": [
+    {
+      "event_id": "VM1",
+      "class_id": "2",
+      "event_name": "ProductSelected",
+      "parameters": [
+        "p_productCode: string"
+      ]
+    },
+    {
+      "event_id": "VM2",
+      "class_id": "2",
+      "event_name": "StockAvailable",
+      "parameters": []
+    },
+    {
+      "event_id": "VM3",
+      "class_id": "2",
+      "event_name": "StockEmpty",
+      "parameters": []
+    },
+    {
+      "event_id": "VM4",
+      "class_id": "2",
+      "event_name": "PaymentSuccess",
+      "parameters": []
+    },
+    {
+      "event_id": "VM5",
+      "class_id": "2",
+      "event_name": "PaymentFailed",
+      "parameters": []
+    },
+    {
+      "event_id": "VM6",
+      "class_id": "2",
+      "event_name": "ItemDispensed",
+      "parameters": []
+    },
+    {
+      "event_id": "VM7",
+      "class_id": "2",
+      "event_name": "Reset",
+      "parameters": []
+    }
+  ],
+  "demo": [
+    {
+      "op": "create",
+      "class": "UserInterface",
+      "var": "ui"
+    },
+    {
+      "op": "create",
+      "class": "Product",
+      "var": "p1",
+      "set": {
+        "productCode": "A1",
+        "name": "Teh Botol",
+        "price": 5000,
+        "stock": 2
+      }
+    },
+    {
+      "op": "create",
+      "class": "Product",
+      "var": "p2",
+      "set": {
+        "productCode": "B2",
+        "name": "Keripik",
+        "price": 8000,
+        "stock": 0
+      }
+    },
+    {
+      "op": "create",
+      "class": "VendingMachine",
+      "var": "vm"
+    },
+    {
+      "op": "relate",
+      "a": "vm",
+      "b": "ui",
+      "rel": "R2"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 1: beli A1, bayar sukses"
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "ProductSelected",
+      "args": {
+        "p_productCode": "A1"
+      }
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "PaymentSuccess"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 2: B2 stok habis"
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "ProductSelected",
+      "args": {
+        "p_productCode": "B2"
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 3: beli A1, pembayaran gagal"
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "ProductSelected",
+      "args": {
+        "p_productCode": "A1"
+      }
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "PaymentFailed"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 4: kode produk tidak ada"
+    },
+    {
+      "op": "send",
+      "target": "vm",
+      "event": "ProductSelected",
+      "args": {
+        "p_productCode": "ZZZ"
+      }
+    },
+    {
+      "op": "run"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+ERROR V008 [Thing.states[0].state_event[0]] tujuan "Ghost" bukan state di class "Thing"

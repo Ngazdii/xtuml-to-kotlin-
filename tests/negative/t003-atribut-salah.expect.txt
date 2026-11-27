@@ -1,0 +1,1 @@
+ERROR T003 [Product.op.check 1:8] atribut "stok" tidak ada pada Product (maksud Anda "stock"?)

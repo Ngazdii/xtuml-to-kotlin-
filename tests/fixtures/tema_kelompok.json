@@ -1,0 +1,769 @@
+{
+  "type": "subsystem",
+  "sub_id": "cafe1",
+  "sub_name": "cafe_order_management",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "1",
+      "class_name": "Table",
+      "KL": "TBL",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "tableId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "number",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "seats",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "string",
+          "default_value": "Free"
+        }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Free",
+          "state_event": [
+            {
+              "event": "Occupy",
+              "to": "Occupied"
+            }
+          ],
+          "action": "assign self.status = \"Free\";"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Occupied",
+          "state_event": [
+            {
+              "event": "Release",
+              "to": "Cleaning"
+            }
+          ],
+          "action": "assign self.status = \"Occupied\";"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Cleaning",
+          "state_event": [
+            {
+              "event": "Cleaned",
+              "to": "Free"
+            }
+          ],
+          "action": "assign self.status = \"Cleaning\";\nNotify::scheduleCleaning(self.number);"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "2",
+      "class_name": "Order",
+      "KL": "ORD",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "orderId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "tableId",
+          "data_type": "inst_ref<Table>",
+          "related_class_id": "1",
+          "related_class_name": "Table",
+          "relationship_id": "R1"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "createdAt",
+          "data_type": "datetime"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "paidAt",
+          "data_type": "datetime"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "string",
+          "default_value": "Draft"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "total",
+          "data_type": "integer",
+          "default_value": 0
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "amountPaid",
+          "data_type": "integer",
+          "default_value": 0
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "change",
+          "data_type": "integer",
+          "default_value": 0
+        }
+      ],
+      "operations": [
+        {
+          "signature": "addItem(menuItemId: id, quantity: integer)",
+          "action": "select any item from instances of MenuItem where (item.menuItemId == param.menuItemId);\nif (empty item)\n  LOG::log_error(\"Menu item not found\");\n  return;\nend if;\nif (item.canServe(param.quantity))\n  create object instance line of OIT;\n  assign line.quantity = param.quantity;\n  assign line.subtotal = item.price * param.quantity;\n  relate self to line across R2;\n  relate item to line across R3;\n  assign self.total = self.calculateTotal();\nelse\n  LOG::log_info(\"Insufficient stock for \" + item.name);\nend if;"
+        },
+        {
+          "signature": "calculateTotal(): integer",
+          "action": "select many lines related by self->OIT[R2];\nsum = 0;\nfor each line in lines\n  sum = sum + line.subtotal;\nend for;\nreturn sum;"
+        }
+      ],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Draft",
+          "state_event": [
+            {
+              "event": "Submit",
+              "to": "Submitted"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "action": "assign self.status = \"Draft\";\nassign self.createdAt = CurrentTime;\nassign self.total = 0;\nLOG::log_info(\"Order created\");"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Submitted",
+          "state_event": [
+            {
+              "event": "SendToKitchen",
+              "to": "InKitchen"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "action": "assign self.status = \"Submitted\";\nselect many lines related by self->OIT[R2];\nif (cardinality lines == 0)\n  LOG::log_info(\"Empty order, cancelling\");\n  generate ORD5:Cancel() to self;\nelse\n  assign self.total = self.calculateTotal();\n  select one tbl related by self->TBL[R1];\n  if (not_empty tbl)\n    generate TBL1:Occupy() to tbl;\n  end if;\n  create object instance tkt of TKT;\n  relate self to tkt across R4;\n  generate ORD2:SendToKitchen() to self;\nend if;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "InKitchen",
+          "state_event": [
+            {
+              "event": "KitchenDone",
+              "to": "Ready"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "action": "assign self.status = \"InKitchen\";\nselect one tkt related by self->TKT[R4];\nif (not_empty tkt)\n  generate TKT1:Accept() to tkt;\nend if;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "Ready",
+          "state_event": [
+            {
+              "event": "Serve",
+              "to": "Served"
+            }
+          ],
+          "action": "assign self.status = \"Ready\";\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  Notify::callWaiter(tbl.number, \"Order ready\");\nend if;"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Served",
+          "state_event": [
+            {
+              "event": "Pay",
+              "to": "Paying"
+            }
+          ],
+          "action": "assign self.status = \"Served\";\nselect one tkt related by self->TKT[R4];\nif (not_empty tkt)\n  generate TKT3:Collected() to tkt;\nend if;"
+        },
+        {
+          "state_id": "6",
+          "state_name": "Paying",
+          "state_event": [
+            {
+              "event": "PaymentOk",
+              "to": "Paid"
+            },
+            {
+              "event": "PaymentShort",
+              "to": "Served"
+            }
+          ],
+          "action": "assign self.amountPaid = rcvd_evt.amountPaid;\nif (self.amountPaid == self.total)\n  assign self.change = 0;\n  generate ORD7:PaymentOk() to self;\nelif (self.amountPaid > self.total)\n  assign self.change = self.amountPaid - self.total;\n  generate ORD7:PaymentOk() to self;\nelse\n  LOG::log_info(\"Payment insufficient\");\n  generate ORD8:PaymentShort() to self;\nend if;"
+        },
+        {
+          "state_id": "7",
+          "state_name": "Paid",
+          "state_event": [],
+          "action": "assign self.status = \"Paid\";\nassign self.paidAt = CurrentTime;\nPG::requestPayment(orderId: self.orderId, amount: self.total);\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  generate TBL2:Release() to tbl;\nend if;"
+        },
+        {
+          "state_id": "8",
+          "state_name": "Cancelled",
+          "state_event": [],
+          "action": "assign self.status = \"Cancelled\";\nselect one tkt related by self->TKT[R4];\nif (not_empty tkt)\n  generate TKT4:Void() to tkt;\nend if;\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  generate TBL2:Release() to tbl;\nend if;"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "3",
+      "class_name": "OrderItem",
+      "KL": "OIT",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "orderItemId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "orderId",
+          "data_type": "inst_ref<Order>",
+          "related_class_id": "2",
+          "related_class_name": "Order",
+          "relationship_id": "R2"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "inst_ref<MenuItem>",
+          "related_class_id": "4",
+          "related_class_name": "MenuItem",
+          "relationship_id": "R3"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "quantity",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "subtotal",
+          "data_type": "integer"
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "4",
+      "class_name": "MenuItem",
+      "KL": "MNU",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "name",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "price",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "stockPortions",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isActive",
+          "data_type": "boolean",
+          "default_value": true
+        }
+      ],
+      "operations": [
+        {
+          "signature": "canServe(portions: integer): boolean",
+          "action": "return self.isActive and self.stockPortions >= param.portions;"
+        },
+        {
+          "signature": "reduceStock(portions: integer)",
+          "action": "assign self.stockPortions = self.stockPortions - param.portions;"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "5",
+      "class_name": "KitchenTicket",
+      "KL": "TKT",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "ticketId",
+          "data_type": "id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "orderId",
+          "data_type": "inst_ref<Order>",
+          "related_class_id": "2",
+          "related_class_name": "Order",
+          "relationship_id": "R4"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "string",
+          "default_value": "Queued"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "queuedAt",
+          "data_type": "datetime"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "startedAt",
+          "data_type": "datetime"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "readyAt",
+          "data_type": "datetime"
+        }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Queued",
+          "state_event": [
+            {
+              "event": "Accept",
+              "to": "Preparing"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "action": "assign self.status = \"Queued\";\nassign self.queuedAt = CurrentTime;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Preparing",
+          "state_event": [
+            {
+              "event": "Done",
+              "to": "Ready"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "action": "assign self.status = \"Preparing\";\nassign self.startedAt = CurrentTime;\nselect one tbl related by self->ORD[R4]->TBL[R1];\nif (not_empty tbl)\n  KP::printTicket(ticketId: self.ticketId, tableNumber: tbl.number);\nend if;\nselect many lines related by self->ORD[R4]->OIT[R2];\nfor each line in lines\n  select one item related by line->MNU[R3];\n  if (not_empty item)\n    item.reduceStock(portions: line.quantity);\n  end if;\nend for;\n// Simulasi: dapur dianggap selesai seketika (di sistem nyata, koki yang memicu Done).\ngenerate TKT2:Done() to self;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Ready",
+          "state_event": [
+            {
+              "event": "Collected",
+              "to": "Completed"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "action": "assign self.status = \"Ready\";\nassign self.readyAt = CurrentTime;\nselect one ord related by self->ORD[R4];\nif (not_empty ord)\n  generate ORD3:KitchenDone() to ord;\nend if;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "Completed",
+          "state_event": [],
+          "action": "assign self.status = \"Completed\";"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Voided",
+          "state_event": [],
+          "action": "assign self.status = \"Voided\";"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "6",
+      "class_name": "KitchenPrinter",
+      "KL": "KP",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "printTicket(ticketId: id, tableNumber: integer)"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "7",
+      "class_name": "PaymentGateway",
+      "KL": "PG",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "requestPayment(orderId: id, amount: integer)"
+      ],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "1",
+      "from_class_role": "hosts",
+      "from_class_multiplicity": "1",
+      "to_class": "2",
+      "to_class_role": "is_placed_at",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R2",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "contains",
+      "from_class_multiplicity": "1",
+      "to_class": "3",
+      "to_class_role": "belongs_to",
+      "to_class_multiplicity": "1_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R3",
+      "type": "binary",
+      "from_class": "4",
+      "from_class_role": "is_ordered_as",
+      "from_class_multiplicity": "1",
+      "to_class": "3",
+      "to_class_role": "refers_to",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R4",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "is_prepared_via",
+      "from_class_multiplicity": "1",
+      "to_class": "5",
+      "to_class_role": "prepares",
+      "to_class_multiplicity": "0_1",
+      "is_referential": true
+    }
+  ],
+  "events": [
+    {
+      "event_id": "TBL1",
+      "class_id": "1",
+      "event_name": "Occupy",
+      "parameters": []
+    },
+    {
+      "event_id": "TBL2",
+      "class_id": "1",
+      "event_name": "Release",
+      "parameters": []
+    },
+    {
+      "event_id": "TBL3",
+      "class_id": "1",
+      "event_name": "Cleaned",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD1",
+      "class_id": "2",
+      "event_name": "Submit",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD2",
+      "class_id": "2",
+      "event_name": "SendToKitchen",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD3",
+      "class_id": "2",
+      "event_name": "KitchenDone",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD4",
+      "class_id": "2",
+      "event_name": "Serve",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD5",
+      "class_id": "2",
+      "event_name": "Cancel",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD6",
+      "class_id": "2",
+      "event_name": "Pay",
+      "parameters": [
+        "amountPaid: integer"
+      ]
+    },
+    {
+      "event_id": "ORD7",
+      "class_id": "2",
+      "event_name": "PaymentOk",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD8",
+      "class_id": "2",
+      "event_name": "PaymentShort",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT1",
+      "class_id": "5",
+      "event_name": "Accept",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT2",
+      "class_id": "5",
+      "event_name": "Done",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT3",
+      "class_id": "5",
+      "event_name": "Collected",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT4",
+      "class_id": "5",
+      "event_name": "Void",
+      "parameters": []
+    }
+  ],
+  "demo": [
+    {
+      "op": "create",
+      "class": "Table",
+      "var": "t1",
+      "set": {
+        "number": 5,
+        "seats": 4
+      }
+    },
+    {
+      "op": "create",
+      "class": "Table",
+      "var": "t2",
+      "set": {
+        "number": 6,
+        "seats": 2
+      }
+    },
+    {
+      "op": "create",
+      "class": "MenuItem",
+      "var": "m1",
+      "set": {
+        "name": "Latte",
+        "price": 28000,
+        "stockPortions": 10,
+        "isActive": true
+      }
+    },
+    {
+      "op": "create",
+      "class": "MenuItem",
+      "var": "m2",
+      "set": {
+        "name": "Croissant",
+        "price": 22000,
+        "stockPortions": 1,
+        "isActive": true
+      }
+    },
+    {
+      "op": "create",
+      "class": "Order",
+      "var": "o1"
+    },
+    {
+      "op": "relate",
+      "a": "o1",
+      "b": "t1",
+      "rel": "R1"
+    },
+    {
+      "op": "create",
+      "class": "OrderItem",
+      "var": "l1",
+      "set": {
+        "quantity": 2,
+        "subtotal": 56000
+      }
+    },
+    {
+      "op": "relate",
+      "a": "o1",
+      "b": "l1",
+      "rel": "R2"
+    },
+    {
+      "op": "relate",
+      "a": "m1",
+      "b": "l1",
+      "rel": "R3"
+    },
+    {
+      "op": "create",
+      "class": "OrderItem",
+      "var": "l2",
+      "set": {
+        "quantity": 1,
+        "subtotal": 22000
+      }
+    },
+    {
+      "op": "relate",
+      "a": "o1",
+      "b": "l2",
+      "rel": "R2"
+    },
+    {
+      "op": "relate",
+      "a": "m2",
+      "b": "l2",
+      "rel": "R3"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 1: pesanan 2 Latte + 1 Croissant dikirim ke dapur sampai siap"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Submit"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pesanan disajikan"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Serve"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pembayaran kurang (50000 < 78000)"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Pay",
+      "args": {
+        "amountPaid": 50000
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pembayaran cukup (100000), kembalian 22000"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Pay",
+      "args": {
+        "amountPaid": 100000
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Meja dibersihkan"
+    },
+    {
+      "op": "send",
+      "target": "t1",
+      "event": "Cleaned"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 2: pesanan kosong otomatis dibatalkan"
+    },
+    {
+      "op": "create",
+      "class": "Order",
+      "var": "o2"
+    },
+    {
+      "op": "relate",
+      "a": "o2",
+      "b": "t2",
+      "rel": "R1"
+    },
+    {
+      "op": "send",
+      "target": "o2",
+      "event": "Submit"
+    },
+    {
+      "op": "run"
+    }
+  ]
+}

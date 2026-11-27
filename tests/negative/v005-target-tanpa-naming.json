@@ -1,0 +1,51 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-v005",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "C1",
+      "class_name": "Target",
+      "KL": "TGT",
+      "attributes": [
+        { "attribute_type": "descriptive_attribute", "attribute_name": "label", "data_type": "string" }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "C2",
+      "class_name": "Holder",
+      "KL": "HLD",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "targetId",
+          "data_type": "inst_ref<Target>",
+          "related_class_id": "C1",
+          "related_class_name": "Target",
+          "relationship_id": "R1"
+        }
+      ],
+      "operations": [],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "C1",
+      "from_class_role": "target",
+      "from_class_multiplicity": "1",
+      "to_class": "C2",
+      "to_class_role": "holder",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    }
+  ],
+  "events": []
+}

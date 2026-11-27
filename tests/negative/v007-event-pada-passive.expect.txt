@@ -1,0 +1,1 @@
+ERROR V007 [events[0]] class "Thing" bukan active class; event tidak bisa didefinisikan

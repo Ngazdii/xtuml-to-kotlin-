@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>xtUML → Kotlin</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>xtUML → Kotlin</h1>
+    <p>Kompiler spesifikasi xtUML menjadi Kotlin, lengkap dengan diagram dan hasil analisis.</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel panel-input" aria-labelledby="judul-input">
+      <div class="panel-head">
+        <h2 id="judul-input">Spesifikasi JSON</h2>
+        <span class="panel-note">tempel, unggah, atau pilih contoh</span>
+      </div>
+      <div class="input-actions">
+        <label class="tombol" for="file-input">Upload .json</label>
+        <input id="file-input" class="visually-hidden" type="file" accept=".json,application/json">
+        <label class="visually-hidden" for="example-select">Pilih contoh</label>
+        <select id="example-select">
+          <option value="">— pilih contoh —</option>
+        </select>
+        <button id="compile-button" class="tombol tombol-utama" type="button">Compile</button>
+      </div>
+      <label class="visually-hidden" for="source">Teks JSON xtUML</label>
+      <textarea id="source" spellcheck="false" autocomplete="off" placeholder='{ "type": "subsystem", ... }'></textarea>
+      <p id="input-error" class="input-error" role="alert"></p>
+    </section>
+
+    <section class="panel panel-output" aria-labelledby="judul-output">
+      <div class="panel-head">
+        <h2 id="judul-output">Hasil kompilasi</h2>
+        <span id="ringkasan" class="panel-note">belum ada kompilasi</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Hasil kompilasi">
+        <button class="tab aktif" type="button" role="tab" data-tab="status" aria-selected="true">Status</button>
+        <button class="tab" type="button" role="tab" data-tab="kotlin" aria-selected="false">Kotlin</button>
+        <button class="tab" type="button" role="tab" data-tab="class" aria-selected="false">Class Diagram</button>
+        <button class="tab" type="button" role="tab" data-tab="state" aria-selected="false">State Diagram</button>
+        <button class="tab" type="button" role="tab" data-tab="action" aria-selected="false">Action</button>
+        <button class="tab" type="button" role="tab" data-tab="ast" aria-selected="false">AST</button>
+      </div>
+      <div class="tab-panels">
+        <section class="tab-panel aktif" id="panel-status" role="tabpanel" data-panel="status"></section>
+        <section class="tab-panel" id="panel-kotlin" role="tabpanel" data-panel="kotlin" hidden></section>
+        <section class="tab-panel" id="panel-class" role="tabpanel" data-panel="class" hidden></section>
+        <section class="tab-panel" id="panel-state" role="tabpanel" data-panel="state" hidden></section>
+        <section class="tab-panel" id="panel-action" role="tabpanel" data-panel="action" hidden></section>
+        <section class="tab-panel" id="panel-ast" role="tabpanel" data-panel="ast" hidden></section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

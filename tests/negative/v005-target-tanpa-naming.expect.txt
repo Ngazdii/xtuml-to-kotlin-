@@ -1,0 +1,1 @@
+ERROR V005 [Holder.attributes[1]] class target "Target" harus punya tepat satu naming_attribute (ditemukan 0)

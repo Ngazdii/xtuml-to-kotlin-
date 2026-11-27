@@ -1,0 +1,1 @@
+ERROR T010 [Thing.state.Idle 1:12] "rcvd_evt" tidak tersedia di state awal "Idle"

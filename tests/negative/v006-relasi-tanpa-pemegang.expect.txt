@@ -1,0 +1,1 @@
+ERROR V006 [relationships[0]] relasi "R1" harus punya tepat satu pemegang (ditemukan 0)

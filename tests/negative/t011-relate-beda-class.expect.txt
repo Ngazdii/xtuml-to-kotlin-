@@ -1,0 +1,1 @@
+ERROR T011 [Alpha.state.Idle 1:70] operand relate tidak cocok dengan relasi "R1" (Alpha, Beta); ditemukan (Beta, Gamma)

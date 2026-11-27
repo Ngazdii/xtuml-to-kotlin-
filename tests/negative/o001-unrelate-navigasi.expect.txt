@@ -1,0 +1,1 @@
+ERROR O001 [Thing.state.S 1:24] operand unrelate harus variabel instance; simpan hasil navigasi ke variabel dulu

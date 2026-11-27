@@ -1,0 +1,69 @@
+{
+  "type": "subsystem",
+  "sub_id": "neg-t011",
+  "sub_name": "neg",
+  "model": [
+    {
+      "type": "class",
+      "class_id": "A",
+      "class_name": "Alpha",
+      "KL": "ALP",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Idle",
+          "action": "create object instance b of Beta; create object instance c of Gamma; relate b to c across R1;",
+          "state_event": []
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "B",
+      "class_name": "Beta",
+      "KL": "BET",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "alphaId",
+          "data_type": "inst_ref<Alpha>",
+          "relationship_id": "R1",
+          "related_class_id": "A",
+          "related_class_name": "Alpha"
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "C",
+      "class_name": "Gamma",
+      "KL": "GAM",
+      "attributes": [
+        { "attribute_type": "naming_attribute", "attribute_name": "id", "data_type": "id" }
+      ],
+      "operations": [],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "A",
+      "to_class": "B",
+      "from_class_role": "alpha",
+      "to_class_role": "beta",
+      "from_class_multiplicity": "1",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    }
+  ],
+  "events": []
+}

@@ -1,0 +1,2 @@
+WARNING W004 [relationships[0]] relasi "R1" menyentuh external class; tidak dinavigasi
+ERROR T004 [Machine.state.Idle 1:29] relasi "R1" tidak punya pemegang sehingga tidak bisa dinavigasi
