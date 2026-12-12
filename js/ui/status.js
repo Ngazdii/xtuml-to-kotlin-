@@ -1,5 +1,5 @@
-// status.js — tab Status: diagnostik merah/kuning, ringkasan, urut lokasi.
-// Semua teks dipakai lewat textContent; tidak ada HTML mentah (spec §10, G9).
+// status.js — bilah status satu baris di atas tab hasil (spec §10).
+// Diagnostik merah/kuning bisa dibuka; semua teks lewat textContent (G9).
 
 function elemen(tag, kelas, teks) {
   const node = document.createElement(tag)
@@ -26,41 +26,7 @@ export function teksLokasi(d) {
   return [nama, baris].filter(Boolean).join(' ') || 'lokasi tidak diketahui'
 }
 
-function chip(kelas, teks) {
-  return elemen('span', `status-chip ${kelas}`, teks)
-}
-
-export function renderStatus(container, hasil) {
-  if (!container) throw new Error('kontainer Status tidak ditemukan')
-  container.replaceChildren()
-
-  if (hasil === null || hasil === undefined) {
-    container.appendChild(elemen('p', 'empty', 'Belum ada kompilasi. Tempel JSON lalu tekan Compile.'))
-    return
-  }
-  if (typeof hasil === 'string') {
-    container.appendChild(elemen('div', 'error-box', hasil))
-    return
-  }
-
-  const diagnostics = Array.isArray(hasil.diagnostics) ? [...hasil.diagnostics] : []
-  const errors = diagnostics.filter((d) => d.severity === 'error').length
-  const warnings = diagnostics.filter((d) => d.severity === 'warning').length
-  const ringkasan = elemen('div', 'status-summary')
-  ringkasan.appendChild(chip(hasil.ok ? 'ok' : 'error', hasil.ok ? 'Kompilasi berhasil' : 'Kompilasi gagal'))
-  ringkasan.appendChild(chip('error', `${errors} error`))
-  ringkasan.appendChild(chip('warning', `${warnings} peringatan`))
-  if (hasil.model) {
-    ringkasan.appendChild(chip('', `${hasil.model.classes.length} class`))
-  }
-  container.appendChild(ringkasan)
-
-  if (diagnostics.length === 0) {
-    container.appendChild(elemen('p', 'empty', 'Tidak ada diagnostik.'))
-    return
-  }
-
-  diagnostics.sort((a, b) => kunciLokasi(a).localeCompare(kunciLokasi(b)))
+function daftarDiagnostik(diagnostics) {
   const daftar = elemen('ul', 'daftar-diagnostik')
   for (const d of diagnostics) {
     const item = elemen('li', `diagnostic severity-${d.severity === 'error' ? 'error' : 'warning'}`)
@@ -71,7 +37,49 @@ export function renderStatus(container, hasil) {
     item.appendChild(elemen('div', 'pesan', d.message ?? ''))
     daftar.appendChild(item)
   }
-  container.appendChild(daftar)
+  return daftar
 }
 
-export default renderStatus
+function bilah(container, kelas, teks, diagnostics) {
+  container.className = `status-bar ${kelas}`
+  if (!diagnostics || diagnostics.length === 0) {
+    container.appendChild(elemen('span', 'status-line', teks))
+    return
+  }
+  const detail = document.createElement('details')
+  const ringkas = document.createElement('summary')
+  ringkas.textContent = teks
+  detail.appendChild(ringkas)
+  detail.appendChild(daftarDiagnostik(diagnostics))
+  container.appendChild(detail)
+}
+
+export function renderStatusBar(container, hasil) {
+  if (!container) throw new Error('kontainer bilah status tidak ditemukan')
+  container.replaceChildren()
+  container.className = 'status-bar'
+
+  if (hasil === null || hasil === undefined) {
+    bilah(container, 'netral', 'Belum ada kompilasi. Tempel JSON lalu tekan Compile.')
+    return
+  }
+  if (typeof hasil === 'string') {
+    bilah(container, 'error', hasil)
+    return
+  }
+
+  const diagnostics = Array.isArray(hasil.diagnostics) ? [...hasil.diagnostics] : []
+  diagnostics.sort((a, b) => kunciLokasi(a).localeCompare(kunciLokasi(b)))
+  const errors = diagnostics.filter((d) => d.severity === 'error').length
+  const warnings = diagnostics.filter((d) => d.severity === 'warning').length
+  const jumlah = `Berhasil: ${errors} error, ${warnings} peringatan`
+  if (errors > 0) {
+    bilah(container, 'error', `Gagal: ${errors} error, ${warnings} peringatan`, diagnostics)
+  } else if (warnings > 0) {
+    bilah(container, 'warning', jumlah, diagnostics)
+  } else {
+    bilah(container, 'ok', jumlah)
+  }
+}
+
+export default renderStatusBar
