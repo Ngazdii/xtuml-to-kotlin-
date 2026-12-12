@@ -285,12 +285,19 @@ body {
 .svg-diagram .entry-line { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
 .svg-diagram .without-label { font-size: 9px; fill: var(--teks-redup); font-style: italic; }
 .svg-diagram .without-event { font-size: 10px; }
+.svg-diagram .class-meta { font-size: 10px; fill: var(--teks-redup); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.svg-diagram .class-stereotype { font-size: 10px; fill: #8b3fb0; font-style: italic; }
+.svg-diagram .section-label { font-size: 9px; fill: var(--teks-redup); text-transform: uppercase; letter-spacing: 0.04em; }
+.svg-diagram .section-item { font-size: 10px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .svg-diagram .relasi { stroke: var(--edge); stroke-width: 1.5; fill: none; }
 .svg-diagram .relasi.terlewati { stroke-dasharray: 6 4; }
 .svg-diagram .transisi { stroke: var(--aksen); stroke-width: 1.5; fill: none; }
 .svg-diagram .transisi.loop { stroke-dasharray: none; }
 .svg-diagram .label { font-size: 10px; }
 .svg-diagram .label-bg { fill: var(--permukaan-2); stroke: var(--garis); stroke-width: 0.75; }
+.svg-diagram .label-bg-soft { fill: var(--permukaan-2); stroke: none; opacity: 0.94; }
+.svg-diagram .label-kecil { font-size: 9px; fill: var(--teks-redup); }
+.svg-diagram .label-relasi { font-weight: 600; }
 .svg-diagram .legend { font-size: 10px; fill: var(--teks-redup); }
 .svg-diagram .marker { fill: var(--aksen); }
 .svg-diagram [data-draggable] { cursor: grab; }
