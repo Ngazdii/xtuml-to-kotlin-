@@ -1,9 +1,11 @@
-// class-diagram.js — render SVG dari diagrams.classDiagram (spec §9.1).
-// createElementNS + textContent saja; tidak ada HTML mentah (R3/G9).
+// class-diagram.js — render SVG class diagram gaya BridgePoint.
+// Teks hanya lewat createElementNS + textContent; tanpa HTML mentah (R3/G9).
+
+import { routeClassDiagram } from '../compiler/diagram/class-model.js'
 
 // Namespace bawaan SVG, dirangkai supaya tidak terbaca sebagai URL eksternal.
 const NS = 'http' + '://www.w3.org/2000/svg'
-let urutMarker = 0
+const SNAP = 10
 
 function svgEl(tag, atribut = {}) {
   const node = document.createElementNS(NS, tag)
@@ -20,199 +22,188 @@ function elemen(tag, kelas, teks) {
   return node
 }
 
-function tulisLabel(induk, label, fallbackAnchor = 'middle') {
-  if (!label) return null
-  const teks = svgEl('text', {
-    x: label.x,
-    y: label.y,
-    'text-anchor': label.anchor ?? fallbackAnchor,
-    class: 'label',
-  })
-  if (label.role) {
-    const baris1 = svgEl('tspan', { x: label.x })
-    baris1.textContent = String(label.role)
-    teks.appendChild(baris1)
-  }
-  if (label.mult) {
-    const baris2 = svgEl('tspan', { x: label.x, dy: label.role ? 12 : 0 })
-    baris2.textContent = String(label.mult)
-    teks.appendChild(baris2)
-  }
-  if (!label.role && !label.mult) teks.textContent = String(label.text ?? '')
-  induk.appendChild(teks)
+function teksSvg(atribut, isi, kelas) {
+  const teks = svgEl('text', atribut)
+  if (kelas) teks.setAttribute('class', kelas)
+  teks.textContent = String(isi)
   return teks
 }
 
-function defsPanah(induk, id) {
-  const defs = svgEl('defs')
-  const marker = svgEl('marker', {
-    id,
-    viewBox: '0 0 10 10',
-    refX: 9,
-    refY: 5,
-    markerWidth: 6,
-    markerHeight: 6,
-    orient: 'auto-start-reverse',
+function gambarBox(induk, box) {
+  const grup = svgEl('g', {
+    transform: `translate(${box.x} ${box.y})`,
+    'data-class': box.name,
+    'data-kind': box.kind,
   })
-  const jalur = svgEl('path', { d: 'M 0 0 L 10 5 L 0 10 z', class: 'marker' })
-  marker.appendChild(jalur)
-  defs.appendChild(marker)
-  induk.appendChild(defs)
-}
-
-function bagianBox(induk, box, judul, items, y) {
-  const tinggi = 18 * (1 + items.length)
-  induk.appendChild(svgEl('rect', {
-    x: 0, y, width: box.width, height: tinggi,
-    class: 'divider', fill: 'none',
-  }))
-  const kepala = svgEl('text', { x: 8, y: y + 13 })
-  kepala.textContent = judul
-  induk.appendChild(kepala)
-  items.forEach((item, i) => {
-    const teks = svgEl('text', { x: 8, y: y + 18 * (i + 1) + 13 })
-    const awal = item.marker === 'initial' ? '▶ ' : ''
-    teks.textContent = awal + item.text
-    induk.appendChild(teks)
-  })
-  return y + tinggi
-}
-
-function gambarBox(model, box) {
-  const grup = svgEl('g', { transform: `translate(${box.x} ${box.y})`, 'data-class': box.name })
   const kelas = box.external ? 'box-external' : box.active ? 'box-active' : 'box-passive'
   grup.appendChild(svgEl('rect', {
-    x: 0, y: 0, width: box.width, height: box.height, rx: 6, class: kelas,
+    x: 0, y: 0, width: box.width, height: box.height, rx: 5, class: kelas,
   }))
-  const header = svgEl('text', { x: 8, y: 22, 'font-weight': 'bold' })
-  header.textContent = box.label
-  grup.appendChild(header)
-  let y = 34
-  y = bagianBox(grup, box, 'Atribut', box.sections.attributes, y)
-  y = bagianBox(grup, box, 'Operasi', box.sections.operations, y)
-  if (box.sections.states.length > 0) bagianBox(grup, box, 'State', box.sections.states, y)
-  model.appendChild(grup)
+  grup.appendChild(teksSvg({ x: 10, y: box.layout.titleBaseline, 'font-weight': 'bold' }, box.name))
+  grup.appendChild(teksSvg({
+    x: box.width - 10,
+    y: box.layout.titleBaseline,
+    'text-anchor': 'end',
+  }, box.meta, 'class-meta'))
+  if (box.stereotype) {
+    grup.appendChild(teksSvg({
+      x: 10,
+      y: box.layout.stereotypeBaseline,
+    }, box.stereotype, 'class-stereotype'))
+  }
+  grup.appendChild(svgEl('line', {
+    x1: 3, y1: box.layout.divider1, x2: box.width - 3, y2: box.layout.divider1, class: 'divider',
+  }))
+  grup.appendChild(teksSvg({ x: 10, y: box.layout.attrLabelBaseline }, 'Atribut', 'section-label'))
+  box.sections.attributes.forEach((atribut, i) => {
+    grup.appendChild(teksSvg({ x: 10, y: box.layout.attrBaselines[i] }, atribut.text, 'section-item'))
+  })
+  grup.appendChild(svgEl('line', {
+    x1: 3, y1: box.layout.divider2, x2: box.width - 3, y2: box.layout.divider2, class: 'divider',
+  }))
+  grup.appendChild(teksSvg({ x: 10, y: box.layout.opLabelBaseline }, 'Operasi', 'section-label'))
+  box.sections.operations.forEach((operasi, i) => {
+    grup.appendChild(teksSvg({ x: 10, y: box.layout.opBaselines[i] }, operasi.text, 'section-item'))
+  })
+  induk.appendChild(grup)
   return grup
 }
 
-function gambarEdge(model, edge, idMarker) {
-  const grup = svgEl('g', { 'data-relasi': edge.id })
-  const kelas = `relasi${edge.dashed ? ' terlewati' : ''}`
-  let geometri
-  if (edge.kind === 'loop') {
-    const lengkungan = 46
-    const d = `M ${edge.x1} ${edge.y1} C ${edge.x1 + lengkungan} ${edge.y1 - 24}, ${edge.x2 + lengkungan} ${edge.y2 + 24}, ${edge.x2} ${edge.y2}`
-    geometri = svgEl('path', { d, class: kelas, 'marker-end': `url(#${idMarker})` })
-  } else {
-    geometri = svgEl('line', {
-      x1: edge.x1, y1: edge.y1, x2: edge.x2, y2: edge.y2,
-      class: kelas, 'marker-end': `url(#${idMarker})`,
-    })
-  }
-  grup.appendChild(geometri)
-  const dariTeks = tulisLabel(grup, edge.fromLabel)
-  const keTeks = tulisLabel(grup, edge.toLabel)
-  model.appendChild(grup)
-  return { grup, geometri, dariTeks, keTeks }
+function pathEdge(edge) {
+  const [pertama, ...sisa] = edge.points
+  if (!pertama) return ''
+  return [`M ${pertama.x} ${pertama.y}`, ...sisa.map((p) => `L ${p.x} ${p.y}`)].join(' ')
 }
 
-function gambarLegenda(model, legend) {
+function gambarLabel(induk, label, kelasTeks, lembut = false) {
+  if (!label) return
+  induk.appendChild(svgEl('rect', {
+    x: label.x,
+    y: label.y,
+    width: label.width,
+    height: label.height,
+    rx: 3,
+    class: lembut ? 'label-bg label-bg-soft' : 'label-bg',
+  }))
+  induk.appendChild(teksSvg({
+    x: label.cx,
+    y: label.cy,
+    'text-anchor': 'middle',
+    'dominant-baseline': 'middle',
+  }, label.text, kelasTeks))
+}
+
+function gambarEdge(induk, edge) {
+  const grup = svgEl('g', {
+    'data-relasi': edge.id,
+    'data-from': edge.from,
+    'data-to': edge.to,
+  })
+  grup.appendChild(svgEl('path', {
+    d: pathEdge(edge),
+    class: `relasi${edge.dashed ? ' terlewati' : ''}`,
+  }))
+  gambarLabel(grup, edge.idLabel, 'label label-relasi')
+  if (edge.fromLabel) {
+    gambarLabel(grup, edge.fromLabel.mult, 'label label-kecil', true)
+    gambarLabel(grup, edge.fromLabel.role, 'label label-kecil', true)
+  }
+  if (edge.toLabel) {
+    gambarLabel(grup, edge.toLabel.mult, 'label label-kecil', true)
+    gambarLabel(grup, edge.toLabel.role, 'label label-kecil', true)
+  }
+  induk.appendChild(grup)
+  return grup
+}
+
+function gambarLegenda(induk, legend) {
   const grup = svgEl('g', { 'data-legenda': 'class' })
   legend.items.forEach((item, i) => {
-    const teks = svgEl('text', { x: legend.x, y: legend.y + i * 16 })
-    teks.textContent = `— ${item.text}`
-    grup.appendChild(teks)
+    grup.appendChild(teksSvg({ x: legend.x, y: legend.y + i * 16 }, `— ${item.text}`, 'legend'))
   })
-  model.appendChild(grup)
+  induk.appendChild(grup)
   return grup
 }
 
-function geserLabel(teks, x, y) {
-  if (!teks) return
-  teks.setAttribute('x', String(x))
-  teks.setAttribute('y', String(y))
-  for (const anak of teks.childNodes) {
-    if (anak.nodeName === 'tspan') anak.setAttribute('x', String(x))
-  }
+function skalaSvg(svg) {
+  const rect = svg.getBoundingClientRect?.()
+  const view = svg.viewBox?.baseVal
+  return rect && rect.width > 0 && view?.width ? rect.width / view.width : 1
 }
 
-function aktifkanDrag({ svg, boxes, edges, boxNodes, edgeNodes }) {
-  const delta = new Map(boxes.map((b) => [b.name, { dx: 0, dy: 0 }]))
-
-  function terapkan() {
-    boxes.forEach((box, i) => {
-      const d = delta.get(box.name)
-      boxNodes[i]?.setAttribute('transform', `translate(${box.x + d.dx} ${box.y + d.dy})`)
-    })
-    edges.forEach((edge, i) => {
-      const node = edgeNodes[i]
-      if (!node) return
-      const dari = delta.get(edge.from) ?? { dx: 0, dy: 0 }
-      const ke = delta.get(edge.to) ?? { dx: 0, dy: 0 }
-      const x1 = edge.x1 + dari.dx
-      const y1 = edge.y1 + dari.dy
-      const x2 = edge.x2 + ke.dx
-      const y2 = edge.y2 + ke.dy
-      if (edge.kind === 'loop') {
-        node.geometri.setAttribute('d', `M ${x1} ${y1} C ${x1 + 46} ${y1 - 24}, ${x2 + 46} ${y2 + 24}, ${x2} ${y2}`)
-      } else {
-        node.geometri.setAttribute('x1', String(x1))
-        node.geometri.setAttribute('y1', String(y1))
-        node.geometri.setAttribute('x2', String(x2))
-        node.geometri.setAttribute('y2', String(y2))
-      }
-      geserLabel(node.dariTeks, edge.fromLabel.x + dari.dx, edge.fromLabel.y + dari.dy)
-      geserLabel(node.keTeks, edge.toLabel.x + ke.dx, edge.toLabel.y + ke.dy)
-    })
+function buatZoom(card, svg, model) {
+  let skala = 1
+  const toolbar = elemen('div', 'diagram-toolbar zoom-toolbar')
+  const jumlah = elemen('span', 'drag-hint',
+    `${model.boxes.length} class · ${model.edges.length} relasi`)
+  const label = elemen('span', 'drag-hint', 'Zoom')
+  const kurang = elemen('button', 'tombol zoom', '−')
+  const reset = elemen('button', 'tombol zoom', 'Reset')
+  const tambah = elemen('button', 'tombol zoom', '+')
+  const nilai = elemen('span', 'drag-hint', '100%')
+  for (const tombol of [kurang, reset, tambah]) tombol.type = 'button'
+  const terapkan = () => {
+    skala = Math.max(0.25, Math.min(3, skala))
+    svg.setAttribute('width', String(Math.round(model.width * skala)))
+    svg.setAttribute('height', String(Math.round(model.height * skala)))
+    nilai.textContent = `${Math.round(skala * 100)}%`
   }
+  kurang.addEventListener('click', () => { skala -= 0.25; terapkan() })
+  tambah.addEventListener('click', () => { skala += 0.25; terapkan() })
+  reset.addEventListener('click', () => { skala = 1; terapkan() })
+  toolbar.append(jumlah, label, kurang, reset, tambah, nilai)
+  card.appendChild(toolbar)
+  terapkan()
+  return { terapkan, jumlah }
+}
 
-  function skala() {
-    const rect = svg.getBoundingClientRect?.()
-    const view = svg.viewBox?.baseVal
-    return rect && rect.width > 0 && view?.width ? rect.width / view.width : 1
-  }
-
+function aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom }) {
+  const boxes = model.boxes
+  const legendAwal = model.legend.y
   boxes.forEach((box, i) => {
     const grup = boxNodes[i]
     if (!grup) return
     grup.setAttribute('data-draggable', 'true')
     grup.addEventListener('pointerdown', (event) => {
       event.preventDefault()
-      const awal = delta.get(box.name)
-      const titik = { x: event.clientX, y: event.clientY, dx: awal.dx, dy: awal.dy }
-      const faktor = skala()
+      const awal = { x: box.x, y: box.y, px: event.clientX, py: event.clientY }
+      const faktor = skalaSvg(svg) || 1
       grup.classList.add('menyeret')
+
       function pindah(e) {
-        const d = delta.get(box.name)
-        d.dx = titik.dx + (e.clientX - titik.x) / faktor
-        d.dy = titik.dy + (e.clientY - titik.y) / faktor
-        terapkan()
+        const nx = Math.max(0, Math.round((awal.x + (e.clientX - awal.px) / faktor) / SNAP) * SNAP)
+        const ny = Math.max(0, Math.round((awal.y + (e.clientY - awal.py) / faktor) / SNAP) * SNAP)
+        box.x = nx
+        box.y = ny
+        grup.setAttribute('transform', `translate(${nx} ${ny})`)
+        const rute = routeClassDiagram({ boxes, relations: model.relations })
+        model.edges = rute.edges
+        model.labels = rute.labels
+        model.width = Math.max(model.width, rute.width)
+        lapisEdge.replaceChildren()
+        for (const edge of model.edges) gambarEdge(lapisEdge, edge)
+        model.legend.y = rute.legendY
+        legendNode.setAttribute('transform', `translate(0 ${rute.legendY - legendAwal})`)
+        model.height = model.legend.y + model.legend.items.length * 16 + 50
+        svg.setAttribute('viewBox', `0 0 ${model.width} ${model.height}`)
+        zoom.terapkan()
       }
+
       function lepas() {
         grup.classList.remove('menyeret')
         window.removeEventListener('pointermove', pindah)
         window.removeEventListener('pointerup', lepas)
       }
+
       window.addEventListener('pointermove', pindah)
       window.addEventListener('pointerup', lepas)
     })
   })
 }
 
-export function renderClassDiagram(container, model, options = {}) {
-  if (!container) throw new Error('kontainer Class Diagram tidak ditemukan')
-  container.replaceChildren()
-
-  if (!model || !Array.isArray(model.boxes)) {
-    container.appendChild(elemen('p', 'empty', options.pesan ?? 'Class Diagram tidak tersedia.'))
-    return {}
-  }
-
+function gambarDiagram(container, model, options) {
   container.appendChild(elemen('h3', null, 'Class'))
-  const toolbar = elemen('div', 'diagram-toolbar')
-  toolbar.appendChild(elemen('span', 'drag-hint', `${model.boxes.length} class · ${model.edges.length} relasi`))
-  container.appendChild(toolbar)
-
+  const card = elemen('div', 'action-card class-card')
   const scroll = elemen('div', 'diagram-scroll')
   const svg = svgEl('svg', {
     class: 'svg-diagram',
@@ -225,30 +216,33 @@ export function renderClassDiagram(container, model, options = {}) {
   const judul = svgEl('title')
   judul.textContent = 'Diagram class'
   svg.appendChild(judul)
-  const idMarker = `panah-class-${++urutMarker}`
-  defsPanah(svg, idMarker)
 
   const lapisEdge = svgEl('g', { 'data-lapis': 'edges' })
   const lapisBox = svgEl('g', { 'data-lapis': 'boxes' })
   svg.append(lapisEdge, lapisBox)
-  const kerja = {
-    boxes: model.boxes.map((b) => ({ ...b })),
-    edges: model.edges.map((e) => ({
-      ...e,
-      fromLabel: e.fromLabel ? { ...e.fromLabel } : null,
-      toLabel: e.toLabel ? { ...e.toLabel } : null,
-    })),
-  }
-  const edgeNodes = kerja.edges.map((e) => gambarEdge(lapisEdge, e, idMarker))
-  const boxNodes = kerja.boxes.map((b) => gambarBox(lapisBox, b))
-  gambarLegenda(svg, model.legend)
+  const edgeNodes = model.edges.map((edge) => gambarEdge(lapisEdge, edge))
+  const boxNodes = model.boxes.map((box) => gambarBox(lapisBox, box))
+  const legendNode = gambarLegenda(svg, model.legend)
   scroll.appendChild(svg)
-  container.appendChild(scroll)
+  card.appendChild(scroll)
+  container.appendChild(card)
+  const zoom = buatZoom(card, svg, model)
   if (options.drag !== false) {
-    aktifkanDrag({ svg, boxes: kerja.boxes, edges: kerja.edges, boxNodes, edgeNodes })
+    aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom })
+  }
+  return { svg, boxNodes, edgeNodes, lapisEdge, lapisBox, legendNode }
+}
+
+export function renderClassDiagram(container, model, options = {}) {
+  if (!container) throw new Error('kontainer Class Diagram tidak ditemukan')
+  container.replaceChildren()
+
+  if (!model || !Array.isArray(model.boxes)) {
+    container.appendChild(elemen('p', 'empty', options.pesan ?? 'Class Diagram tidak tersedia.'))
+    return {}
   }
 
-  return { svg, boxNodes, edgeNodes, lapisEdge, lapisBox }
+  return gambarDiagram(container, model, options)
 }
 
 export default renderClassDiagram
