@@ -288,3 +288,13 @@ Format: `P-nn | task | masalah | yang sudah dicoba | butuh keputusan apa`.
 - [x] **7. `progress.md` mutakhir dengan bukti tiap item. — PASS (agent).** Bukti: log §4 sampai entri 18:15 (termasuk T8.1–T8.6, T8.3 regresi), keputusan K-01–K-45, checklist T0–T8 di §3, gate G1–G9 di §2, dan DoD ini sendiri.
 
 **Catatan manusia:** butir 2, 3, 4, dan 5 mengandung verifikasi manusia yang sudah **PASS** (T4/T5/T6/T7); §7 tidak lagi menyisakan baris "menunggu" untuk UI. Yang masih menjadi tanggung jawab manusia di luar DoD §13 hanyalah pengisian §8 (checklist pemahaman per anggota), bukan gate kelulusan teknis.
+
+## 10. Revisi tampilan hasil (12 Desember 2026)
+
+Revisi ini hanya menyentuh presentasi UI dan model layout state chart; generator Kotlin, checker, parser, dan `tests/fixtures/**` tidak diubah.
+
+- Hasil kompilasi kini memakai bilah status satu baris di atas tepat tiga tab: `Kotlin`, `Class`, dan `State`. Tab Status/Action/AST dihapus; tab aktif awal adalah `Kotlin`.
+- State chart: satu diagram per active class berjudul `State: <class>`, kotak berisi `<state_id>. <state_name>` dengan penanda awal, garis pemisah, `entry/` + OAL yang mempertahankan indentasi, dan daftar `diterima (tanpa tujuan)`. Panah hanya ortogonal, mulai/berakhir di tepi kotak, berlabel `<event_id>:<event_name>`; self-loop berupa loop sudut; layout BFS per layer; wadah bisa digulir dan zoom `+`, `−`, `Reset`.
+- JSON rusak: bilah merah `Gagal: ...` dengan daftar diagnostik yang bisa dibuka; tab Kotlin menjelaskan Kotlin tidak dihasilkan, sedangkan Class/State tetap berisi pesan jelas sehingga tidak pernah halaman kosong.
+- Bukti: `node tests/run.mjs` → **218/218 PASS** (6 tes state chart, termasuk invarian tiga fixture); `node scripts/check-ui.mjs` → **25/25 PASS** (tiga tab, status kuning vending, JSON rusak merah, label/zoom state, XSS aman, drag); `node scripts/check-kotlin.mjs` → **3/3 PASS**. Pemindaian G8/G9: tidak ada `innerHTML`, `eval`, atau URL eksternal pada `js/**`.
+- Keputusan: routing state memakai A* deterministik di grid 10 px dengan penalti lajur/belokan; label memakai latar rect agar terbaca di atas garis; `compile()` tetap mengembalikan `asts` dan `fragments` tanpa perubahan.
