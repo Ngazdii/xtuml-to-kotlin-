@@ -37,7 +37,7 @@ Jalankan di PowerShell, dari folder proyek:
 node tests/run.mjs
 ```
 
-Hasil yang diharapkan: `tests 216`, `pass 216`, `fail 0`.
+Hasil yang diharapkan: `tests 218`, `pass 218`, `fail 0`.
 
 ## 5. Langkah 2 — jalankan aplikasi
 
@@ -47,19 +47,17 @@ node scripts/serve.mjs
 
 Saat server siap, pesan yang tampil adalah `Server statis berjalan di http://localhost:8000`. Buka <http://localhost:8000> di browser (boleh juga <http://localhost:8000/index.html>). Untuk menghentikan server, klik jendela PowerShell lalu tekan **Ctrl+C**.
 
-**Belum dicoba manusia.** Tampilan berikut dideskripsikan berdasarkan `node scripts/check-ui.mjs` (17/17 pemeriksaan lulus), bukan dari klik manual di browser: halaman menampilkan panel kiri **Spesifikasi JSON** (pilihan contoh, `Upload .json`, tombol `Compile`, dan kotak teks JSON) serta panel kanan **Hasil kompilasi** dengan tab `Status`, `Kotlin`, `Class Diagram`, `State Diagram`, `Action`, dan `AST`. Tab `Status` aktif saat halaman pertama dibuka.
+**Belum dicoba manusia.** Tampilan berikut dideskripsikan berdasarkan `node scripts/check-ui.mjs` (25/25 pemeriksaan lulus), bukan dari klik manual di browser: halaman menampilkan panel kiri **Spesifikasi JSON** (pilihan contoh, `Upload .json`, tombol `Compile`, dan kotak teks JSON) serta panel kanan **Hasil kompilasi** dengan bilah status satu baris di atas tiga tab: `Kotlin`, `Class`, dan `State`. Tab `Kotlin` aktif saat halaman pertama dibuka.
 
 ## 6. Langkah 3 — cara memakai aplikasi per tab
 
 **Belum dicoba manusia.** Rincian di bawah juga bersumber dari `node scripts/check-ui.mjs`, bukan dari percobaan manual di browser.
 
-- **Pilih contoh** (di panel kiri): dropdown berisi 4 pilihan (1 placeholder dan 3 berkas contoh). Memilih `pos.json` mengisi kotak teks dengan JSON dan menampilkan 9 kotak class di tab `Class Diagram`.
-- **Compile**: tekan tombol `Compile` setelah JSON siap. Tab `Status` lalu menampilkan ringkasan `Kompilasi berhasil`, jumlah error, dan jumlah peringatan; untuk `vending_machine.json` tampil `0 error` dan `1 peringatan` (W002 tentang operasi `Payment` tanpa body).
-- **Kotlin**: menampilkan kode Kotlin hasil generate, diawali komentar bahwa berkas dibuat otomatis dan berisi `fun main()`, dengan dua tombol `Salin` dan `Unduh .kt`.
-- **Class Diagram**: menampilkan satu SVG berisi kotak class dan garis relasi. Untuk `vending_machine.json` ada 8 kotak dan 4 garis; kotak bisa digeser dengan mouse dan garis relasi ikut bergerak.
-- **State Diagram**: menampilkan satu SVG per class aktif. Untuk `vending_machine.json` ada 6 state dan 10 panah event.
-- **Action**: menampilkan kartu-kartu aksi; untuk `vending_machine.json` ada 12 kartu.
-- **AST**: menampilkan daftar pohon sintaks; untuk `vending_machine.json` ada 12 entri.
+- **Pilih contoh** (di panel kiri): dropdown berisi 4 pilihan (1 placeholder dan 3 berkas contoh). Memilih `pos.json` mengisi kotak teks dengan JSON dan menampilkan 9 kotak class di tab `Class`.
+- **Compile**: tekan tombol `Compile` setelah JSON siap. Bilah status satu baris di atas tab langsung diperbarui: hijau `Berhasil: 0 error, 0 peringatan` untuk model bersih (`tema_kelompok.json`), kuning berisi jumlah peringatan yang bisa dibuka untuk melihat daftarnya (`vending_machine.json`: `Berhasil: 0 error, 1 peringatan`), atau merah berisi jumlah error beserta daftar kode, lokasi, dan pesan saat JSON tidak valid.
+- **Kotlin**: menampilkan kode Kotlin hasil generate, diawali komentar bahwa berkas dibuat otomatis dan berisi `fun main()`, dengan dua tombol `Salin` dan `Unduh .kt`. Bila kompilasi mengandung error, tab ini menjelaskan bahwa Kotlin tidak dihasilkan, sedangkan tab `Class` dan `State` tetap bisa dibuka.
+- **Class**: menampilkan judul `Class`, satu SVG berisi kotak class dan garis relasi. Untuk `vending_machine.json` ada 8 kotak dan 4 garis; kotak bisa digeser dengan mouse dan garis relasi ikut bergerak.
+- **State**: menampilkan satu diagram per class aktif dengan judul `State: <class>`. Untuk `vending_machine.json` ada 6 state dan 10 panah event. Kotak state memuat `<id>. <nama>`, penanda awal, garis pemisah, baris `entry/` beserta OAL, dan daftar event tanpa tujuan; panah siku-siku diberi label `<event_id>:<event_name>`. Tombol `+`, `−`, dan `Reset` mengatur zoom, dan diagram bisa digulir.
 - **Upload JSON**: klik label `Upload .json` di panel kiri untuk memilih berkas `.json` dari komputer. Dalam uji otomatis, berkas `tests/fixtures/tema_kelompok.json` mengisi kotak teks dan menampilkan 7 kotak class.
 
 ## 7. Langkah 4 — menjalankan Kotlin hasilnya
@@ -89,7 +87,7 @@ taskkill /PID 15612 /F
 
 Ganti `15612` dengan PID yang Anda lihat, lalu jalankan lagi `node scripts/serve.mjs`.
 
-**Halaman kosong atau tidak tampil.** Jangan membuka `index.html` dengan klik file langsung (`file://`); ES modules baru jalan lewat HTTP. Pastikan server masih berjalan, lalu buka <http://localhost:8000> atau <http://localhost:8000/index.html>. Pemeriksaan otomatis yang pernah dijalankan di repo ini adalah `node scripts/check-ui.mjs` (memerlukan Chrome atau Edge terpasang; hasil 17/17 lulus).
+**Halaman kosong atau tidak tampil.** Jangan membuka `index.html` dengan klik file langsung (`file://`); ES modules baru jalan lewat HTTP. Pastikan server masih berjalan, lalu buka <http://localhost:8000> atau <http://localhost:8000/index.html>. Pemeriksaan otomatis yang pernah dijalankan di repo ini adalah `node scripts/check-ui.mjs` (memerlukan Chrome atau Edge terpasang; hasil 25/25 lulus).
 
 **`node` tidak dikenali.** Itu berarti Node.js belum terpasang atau PowerShell belum di-restart setelah pemasangan. Pasang LTS dari <https://nodejs.org>, tutup dan buka lagi PowerShell, lalu cek dengan `node -v`.
 
@@ -105,8 +103,8 @@ out/                        berkas Kotlin contoh (.kt)
 docs/penjelasan/            penjelasan tahap 00–07
 docs/demo-script.md         skrip demo
 docs/qna-dosen.md           tanya jawab untuk dosen
-progress.md                 catatan pekerjaan dan bukti
-spec.md, PROMPT.md          spesifikasi dan aturan kerja
+docs/progress.md            catatan pekerjaan dan bukti
+docs/SPEC.md, docs/PROMPT.md  spesifikasi dan aturan kerja
 ```
 
 Tautan lanjutan:
