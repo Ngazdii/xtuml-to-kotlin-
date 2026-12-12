@@ -83,19 +83,33 @@ function kodeEvaluasi(teks) {
     document.getElementById('source').value = ${JSON.stringify(teks)};
     document.getElementById('compile-button').click();
     const panel = (n) => document.getElementById('panel-' + n);
+    const bar = document.getElementById('status-bar');
     return {
-      status: panel('status').textContent,
+      statusBar: bar.textContent.trim(),
+      statusSummary: (bar.querySelector('summary')?.textContent ?? bar.textContent).trim(),
+      statusClass: bar.className,
+      statusDetail: Boolean(bar.querySelector('details')),
+      statusItems: bar.querySelectorAll('.diagnostic').length,
+      tabs: [...document.querySelectorAll('.tab')].map((b) => b.textContent.trim()),
+      tabCount: document.querySelectorAll('.tab').length,
+      hasStatusTab: Boolean(document.getElementById('panel-status')),
+      hasActionTab: Boolean(document.getElementById('panel-action')),
+      hasAstTab: Boolean(document.getElementById('panel-ast')),
       kotlin: panel('kotlin').textContent,
+      classText: panel('class').textContent,
+      stateText: panel('state').textContent,
+      classHeading: panel('class').querySelector('h3')?.textContent.trim() ?? '',
       classBoxes: panel('class').querySelectorAll('[data-class]').length,
       classEdges: panel('class').querySelectorAll('[data-relasi]').length,
       classSvg: panel('class').querySelectorAll('svg').length,
       stateDiagrams: panel('state').querySelectorAll('svg').length,
       stateNodes: panel('state').querySelectorAll('[data-state]').length,
       stateEdges: panel('state').querySelectorAll('[data-event]').length,
+      stateLabels: panel('state').querySelectorAll('.label').length,
+      stateTitles: [...panel('state').querySelectorAll('h3')].map((h) => h.textContent.trim()),
+      zoomButtons: panel('state').querySelectorAll('.zoom-toolbar button').length,
       copyButtons: panel('kotlin').querySelectorAll('button').length,
       highlightTokens: panel('kotlin').querySelectorAll('.token-keyword,.token-string,.token-number,.token-comment').length,
-      actionCards: panel('action').querySelectorAll('.action-card').length,
-      astEntries: panel('ast').querySelectorAll('details.action-card').length,
     };
   })()`
 }
@@ -182,29 +196,45 @@ async function jalankan() {
       onerror: document.querySelectorAll('[onerror]').length,
       payloadTertulis: document.body.textContent.includes('<img src=x onerror=alert(1)>'),
     }))()`)
+    const hasilRusak = await nilai(cdp, kodeEvaluasi('{ bukan JSON }'))
 
     const cek = {
-      statusBerisiError: hasil.status.includes('peringatan'),
+      tigaTab: JSON.stringify(hasil.tabs) === JSON.stringify(['Kotlin', 'Class', 'State'])
+        && hasil.tabCount === 3,
+      tanpaTabLama: !hasil.hasStatusTab && !hasil.hasActionTab && !hasil.hasAstTab,
+      statusWarning: hasil.statusClass.includes('warning')
+        && hasil.statusSummary === 'Berhasil: 0 error, 1 peringatan'
+        && hasil.statusDetail && hasil.statusItems === 1,
       kotlinAda: hasil.kotlin.includes('fun main()'),
       copyDanUnduh: hasil.copyButtons === 2,
       highlightAda: hasil.highlightTokens > 20,
       dragBox: drag.sebelum.transform !== drag.sesudah.transform
         && Number.isFinite(Number.parseFloat(drag.sesudah.transform.replace('translate(', ''))),
       dragGaris: drag.sebelum.x1 !== drag.sesudah.x1 && Number.isFinite(Number(drag.sesudah.x1)),
-      actionAda: hasil.actionCards === 12,
-      astAda: hasil.astEntries === 12,
+      classJudul: hasil.classHeading === 'Class',
       classBoxes: hasil.classBoxes === 8,
       classEdges: hasil.classEdges >= 4,
       classSvg: hasil.classSvg === 1,
       stateDiagram: hasil.stateDiagrams === 1 && hasil.stateNodes === 6,
+      stateJudul: JSON.stringify(hasil.stateTitles) === JSON.stringify(['State: VendingMachine']),
       stateEdges: hasil.stateEdges >= 10,
+      stateLabels: hasil.stateLabels >= 9,
+      stateZoom: hasil.zoomButtons === 3,
       dropdownBerisi: dropdown.options === 4 && dropdown.classBoxes === 9,
       uploadBerhasil: unggahan.classBoxes === 7,
       xssTanpaElemen: aman.img === 0 && aman.onerror === 0,
       xssTertulisSebagaiTeks: aman.payloadTertulis && hasilXss.classBoxes === 1,
+      jsonRusakMerah: hasilRusak.statusClass.includes('error')
+        && hasilRusak.statusBar.includes('Gagal')
+        && hasilRusak.statusDetail && hasilRusak.statusItems >= 1,
+      jsonRusakKotlinJelas: hasilRusak.kotlin.includes('Kotlin tidak dihasilkan'),
+      jsonRusakClassJelas: hasilRusak.classText.includes('Class tidak tersedia')
+        && hasilRusak.classText.trim().length > 0,
+      jsonRusakStateJelas: hasilRusak.stateText.includes('State tidak tersedia')
+        && hasilRusak.stateText.trim().length > 0,
     }
     cdp.tutup()
-    console.log(JSON.stringify({ hasil, dropdown, unggahan, drag, aman, cek }, null, 2))
+    console.log(JSON.stringify({ hasil, dropdown, unggahan, drag, aman, hasilRusak, cek }, null, 2))
     const gagal = Object.entries(cek).filter(([, lulus]) => !lulus).map(([nama]) => nama)
     if (gagal.length > 0) {
       console.error(`GAGAL: ${gagal.join(', ')}`)
