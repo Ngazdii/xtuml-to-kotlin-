@@ -2,19 +2,15 @@
 // ada di sini dan js/ui/*. Setiap kegagalan ditampilkan sebagai pesan.
 
 import { compile } from './compiler/compile.js'
-import { renderStatus } from './ui/status.js'
+import { renderStatusBar } from './ui/status.js'
 import { renderKotlin } from './ui/kotlin-view.js'
 import { renderClassDiagram } from './ui/class-diagram.js'
 import { renderStateDiagrams } from './ui/state-diagram.js'
-import { renderAction } from './ui/action-view.js'
-import { renderAst } from './ui/ast-view.js'
 
 const PESAN_TAB = {
   kotlin: 'Kotlin belum dihasilkan. Kompilasi JSON yang valid untuk melihat kode.',
-  class: 'Class Diagram belum tersedia.',
-  state: 'State Diagram belum tersedia.',
-  action: 'Tab Action belum tersedia.',
-  ast: 'Tab AST belum tersedia.',
+  class: 'Class belum tersedia.',
+  state: 'State belum tersedia.',
 }
 
 export function kompilasiSumber(teks) {
@@ -58,8 +54,7 @@ export function initApp(root = document) {
   const exampleSelect = temukan(root, 'example-select')
   const compileButton = temukan(root, 'compile-button')
   const inputError = temukan(root, 'input-error')
-  const ringkasan = temukan(root, 'ringkasan')
-  const panelStatus = temukan(root, 'panel-status')
+  const statusBar = temukan(root, 'status-bar')
   const tabButtons = [...root.querySelectorAll('.tab')]
   const panels = new Map([...root.querySelectorAll('.tab-panel')].map((p) => [p.dataset.panel, p]))
 
@@ -83,39 +78,32 @@ export function initApp(root = document) {
   function jalankan() {
     tampilkanError('')
     const hasil = kompilasiSumber(source.value)
-    renderStatus(panelStatus, hasil)
-    for (const [nama, panel] of panels) {
-      if (!['status', 'kotlin', 'class', 'state', 'action', 'ast'].includes(nama)) pesanPanel(panel, PESAN_TAB[nama])
-    }
+    renderStatusBar(statusBar, hasil)
     if (hasil.ok && hasil.kotlin) {
       renderKotlin(panels.get('kotlin'), hasil.kotlin, {
         nama: hasil.model?.subsystem?.name ?? 'hasil',
       })
+    } else if (hasil.ok) {
+      pesanPanel(panels.get('kotlin'), 'Kotlin belum dihasilkan untuk kompilasi ini.', 'empty')
     } else {
-      pesanPanel(panels.get('kotlin'), 'Kotlin tidak ditampilkan karena kompilasi mengandung error. Lihat tab Status.', 'error-box')
+      pesanPanel(
+        panels.get('kotlin'),
+        'Kotlin tidak dihasilkan karena kompilasi mengandung error. Perbaiki error pada JSON lalu tekan Compile lagi.',
+        'error-box',
+      )
     }
     if (hasil.diagrams?.classDiagram) {
       renderClassDiagram(panels.get('class'), hasil.diagrams.classDiagram)
     } else {
-      pesanPanel(panels.get('class'), 'Class Diagram tidak tersedia untuk kompilasi ini.', 'error-box')
+      pesanPanel(panels.get('class'), 'Class tidak tersedia untuk kompilasi ini (model belum lolos validasi).', 'error-box')
     }
     if (hasil.diagrams?.stateDiagrams) {
-      renderStateDiagrams(panels.get('state'), hasil.diagrams.stateDiagrams)
-    } else {
-      pesanPanel(panels.get('state'), 'State Diagram tidak tersedia untuk kompilasi ini.', 'error-box')
-    }
-    if (hasil.ok && Array.isArray(hasil.fragments)) {
-      renderAction(panels.get('action'), hasil.fragments, {
-        pesan: 'Tidak ada action dengan OAL untuk ditampilkan.',
+      renderStateDiagrams(panels.get('state'), hasil.diagrams.stateDiagrams, {
+        pesan: 'Tidak ada class aktif dengan state pada model ini.',
       })
     } else {
-      pesanPanel(panels.get('action'), 'Tab Action tidak tersedia karena kompilasi mengandung error.', 'error-box')
+      pesanPanel(panels.get('state'), 'State tidak tersedia untuk kompilasi ini (model belum lolos validasi).', 'error-box')
     }
-    renderAst(panels.get('ast'), hasil.asts)
-    const errors = hasil.diagnostics.filter((d) => d.severity === 'error').length
-    const warnings = hasil.diagnostics.filter((d) => d.severity === 'warning').length
-    ringkasan.textContent = `${errors} error · ${warnings} peringatan`
-    pilihTab('status')
     return hasil
   }
 
@@ -135,8 +123,8 @@ export function initApp(root = document) {
     } catch (err) {
       const pesan = `Gagal memuat contoh "${nama}": ${err.message}`
       tampilkanError(pesan)
-      renderStatus(panelStatus, pesan)
-      pilihTab('status')
+      renderStatusBar(statusBar, pesan)
+      pilihTab('kotlin')
     }
   }
 
@@ -172,8 +160,8 @@ export function initApp(root = document) {
     muatContoh(exampleSelect.value).catch((err) => {
       const pesan = `Gagal memuat contoh: ${err.message}`
       tampilkanError(pesan)
-      renderStatus(panelStatus, pesan)
-      pilihTab('status')
+      renderStatusBar(statusBar, pesan)
+      pilihTab('kotlin')
     })
   })
   fileInput.addEventListener('change', () => {
@@ -182,35 +170,35 @@ export function initApp(root = document) {
     berkas.text().then(muatTeks).catch((err) => {
       const pesan = `Gagal membaca berkas: ${err.message}`
       tampilkanError(pesan)
-      renderStatus(panelStatus, pesan)
-      pilihTab('status')
+      renderStatusBar(statusBar, pesan)
+      pilihTab('kotlin')
     })
   })
   for (const button of tabButtons) {
     button.addEventListener('click', () => pilihTab(button.dataset.tab))
   }
 
-  renderStatus(panelStatus, null)
+  renderStatusBar(statusBar, null)
   for (const [nama, panel] of panels) {
-    if (nama !== 'status') pesanPanel(panel, PESAN_TAB[nama])
+    pesanPanel(panel, PESAN_TAB[nama])
   }
   isiDaftarContoh().catch((err) => {
     const pesan = `Gagal memuat daftar contoh: ${err.message}`
     tampilkanError(pesan)
-    renderStatus(panelStatus, pesan)
-    pilihTab('status')
+    renderStatusBar(statusBar, pesan)
+    pilihTab('kotlin')
   })
 
   window.addEventListener('error', (event) => {
     tampilkanError(`Kesalahan tak tertangani: ${event.message}`)
-    renderStatus(panelStatus, `Kesalahan tak tertangani: ${event.message}`)
-    pilihTab('status')
+    renderStatusBar(statusBar, `Kesalahan tak tertangani: ${event.message}`)
+    pilihTab('kotlin')
   })
   window.addEventListener('unhandledrejection', (event) => {
     const pesan = `Janji gagal: ${event.reason?.message ?? String(event.reason)}`
     tampilkanError(pesan)
-    renderStatus(panelStatus, pesan)
-    pilihTab('status')
+    renderStatusBar(statusBar, pesan)
+    pilihTab('kotlin')
   })
 
   return { jalankan, pilihTab }
