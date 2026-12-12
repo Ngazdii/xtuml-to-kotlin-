@@ -102,6 +102,14 @@ function kodeEvaluasi(teks) {
       classBoxes: panel('class').querySelectorAll('[data-class]').length,
       classEdges: panel('class').querySelectorAll('[data-relasi]').length,
       classSvg: panel('class').querySelectorAll('svg').length,
+      classMeta: panel('class').querySelectorAll('.class-meta').length,
+      classSections: [...panel('class').querySelectorAll('.section-label')]
+        .map((n) => n.textContent.trim()),
+      classZoomButtons: panel('class').querySelectorAll('.zoom-toolbar button').length,
+      classNamingSuffix: panel('class').textContent.includes('{I}'),
+      classReferentialSuffix: panel('class').textContent.includes('{R1}'),
+      classExternal: panel('class').textContent.includes('«external»'),
+      classPaths: panel('class').querySelectorAll('[data-relasi] path').length,
       stateDiagrams: panel('state').querySelectorAll('svg').length,
       stateNodes: panel('state').querySelectorAll('[data-state]').length,
       stateEdges: panel('state').querySelectorAll('[data-event]').length,
@@ -172,14 +180,15 @@ async function jalankan() {
     }))()`)
     const drag = await nilai(cdp, `(() => {
       const box = document.querySelector('#panel-class [data-class]');
-      const edge = document.querySelector('#panel-class [data-relasi] line');
-      const sebelum = { transform: box.getAttribute('transform'), x1: edge?.getAttribute('x1') };
+      const edge = document.querySelector('#panel-class [data-relasi] path');
+      const sebelum = { transform: box.getAttribute('transform'), d: edge?.getAttribute('d') };
       box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }));
       window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 160, clientY: 130 }));
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 160, clientY: 130 }));
+      const setelah = document.querySelector('#panel-class [data-relasi] path');
       return {
         sebelum,
-        sesudah: { transform: box.getAttribute('transform'), x1: edge?.getAttribute('x1') },
+        sesudah: { transform: box.getAttribute('transform'), d: setelah?.getAttribute('d') },
       };
     })()`)
     const hasilXss = await nilai(cdp, kodeEvaluasi(JSON.stringify({
@@ -210,11 +219,18 @@ async function jalankan() {
       highlightAda: hasil.highlightTokens > 20,
       dragBox: drag.sebelum.transform !== drag.sesudah.transform
         && Number.isFinite(Number.parseFloat(drag.sesudah.transform.replace('translate(', ''))),
-      dragGaris: drag.sebelum.x1 !== drag.sesudah.x1 && Number.isFinite(Number(drag.sesudah.x1)),
+      dragGaris: drag.sebelum.d !== drag.sesudah.d
+        && String(drag.sesudah.d).startsWith('M') && !String(drag.sesudah.d).includes('NaN'),
       classJudul: hasil.classHeading === 'Class',
       classBoxes: hasil.classBoxes === 8,
-      classEdges: hasil.classEdges >= 4,
+      classEdges: hasil.classEdges >= 4 && hasil.classPaths >= 4,
       classSvg: hasil.classSvg === 1,
+      classMeta: hasil.classMeta === 8,
+      classTanpaState: !hasil.classSections.includes('State')
+        && hasil.classSections.includes('Atribut') && hasil.classSections.includes('Operasi'),
+      classAkhiran: hasil.classNamingSuffix && hasil.classReferentialSuffix,
+      classExternal: hasil.classExternal,
+      classZoom: hasil.classZoomButtons === 3,
       stateDiagram: hasil.stateDiagrams === 1 && hasil.stateNodes === 6,
       stateJudul: JSON.stringify(hasil.stateTitles) === JSON.stringify(['State: VendingMachine']),
       stateEdges: hasil.stateEdges >= 10,
