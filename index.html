@@ -35,23 +35,17 @@
     <section class="panel panel-output" aria-labelledby="judul-output">
       <div class="panel-head">
         <h2 id="judul-output">Hasil kompilasi</h2>
-        <span id="ringkasan" class="panel-note">belum ada kompilasi</span>
       </div>
+      <div id="status-bar" class="status-bar netral" role="status" aria-live="polite">Belum ada kompilasi.</div>
       <div class="tabs" role="tablist" aria-label="Hasil kompilasi">
-        <button class="tab aktif" type="button" role="tab" data-tab="status" aria-selected="true">Status</button>
-        <button class="tab" type="button" role="tab" data-tab="kotlin" aria-selected="false">Kotlin</button>
-        <button class="tab" type="button" role="tab" data-tab="class" aria-selected="false">Class Diagram</button>
-        <button class="tab" type="button" role="tab" data-tab="state" aria-selected="false">State Diagram</button>
-        <button class="tab" type="button" role="tab" data-tab="action" aria-selected="false">Action</button>
-        <button class="tab" type="button" role="tab" data-tab="ast" aria-selected="false">AST</button>
+        <button class="tab aktif" type="button" role="tab" data-tab="kotlin" aria-selected="true">Kotlin</button>
+        <button class="tab" type="button" role="tab" data-tab="class" aria-selected="false">Class</button>
+        <button class="tab" type="button" role="tab" data-tab="state" aria-selected="false">State</button>
       </div>
       <div class="tab-panels">
-        <section class="tab-panel aktif" id="panel-status" role="tabpanel" data-panel="status"></section>
-        <section class="tab-panel" id="panel-kotlin" role="tabpanel" data-panel="kotlin" hidden></section>
+        <section class="tab-panel aktif" id="panel-kotlin" role="tabpanel" data-panel="kotlin"></section>
         <section class="tab-panel" id="panel-class" role="tabpanel" data-panel="class" hidden></section>
         <section class="tab-panel" id="panel-state" role="tabpanel" data-panel="state" hidden></section>
-        <section class="tab-panel" id="panel-action" role="tabpanel" data-panel="action" hidden></section>
-        <section class="tab-panel" id="panel-ast" role="tabpanel" data-panel="ast" hidden></section>
       </div>
     </section>
   </main>
