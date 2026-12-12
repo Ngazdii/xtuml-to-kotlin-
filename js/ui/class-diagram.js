@@ -208,6 +208,7 @@ export function renderClassDiagram(container, model, options = {}) {
     return {}
   }
 
+  container.appendChild(elemen('h3', null, 'Class'))
   const toolbar = elemen('div', 'diagram-toolbar')
   toolbar.appendChild(elemen('span', 'drag-hint', `${model.boxes.length} class · ${model.edges.length} relasi`))
   container.appendChild(toolbar)
