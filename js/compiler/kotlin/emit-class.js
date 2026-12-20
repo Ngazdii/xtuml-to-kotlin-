@@ -20,7 +20,19 @@ function hitungNavigasi(model) {
   const indeks = new Map() // "<class>|<relId>" → properti untuk T5
 
   for (const rel of model.relationships) {
-    if (rel.skipped || rel.holder === null || rel.target === null) continue
+    if (rel.skipped) continue
+
+    if (rel.type === 'associative') {
+      tambahNavigasiAssociative(rel, kelasByName, dipakai, hasil, indeks, namaUnik)
+      continue
+    }
+
+    if (rel.type === 'generalization') {
+      tambahNavigasiGeneralisasi(rel, kelasByName, dipakai, hasil, indeks, namaUnik)
+      continue
+    }
+
+    if (rel.holder === null || rel.target === null) continue
     const pemegang = kelasByName.get(rel.holder)
     const target = kelasByName.get(rel.target)
     if (!pemegang || !target) continue
@@ -42,6 +54,10 @@ function hitungNavigasi(model) {
       name: maju, many: false, toClass: target.name,
       refAttr: refAttr.name, nameAttr: nameAttr.name,
     })
+    indeks.set(`${pemegang.name}|${rel.id}|${target.name}`, {
+      name: maju, many: false, toClass: target.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    })
 
     // Target → pemegang: satu atau daftar tergantung multiplisitas sisi pemegang.
     const banyak = isManyMult(rel.holderMult)
@@ -58,9 +74,99 @@ function hitungNavigasi(model) {
       name: balik, many: banyak, toClass: pemegang.name,
       refAttr: refAttr.name, nameAttr: nameAttr.name,
     })
+    indeks.set(`${target.name}|${rel.id}|${pemegang.name}`, {
+      name: balik, many: banyak, toClass: pemegang.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    })
   }
 
   return { props: hasil, indeks }
+}
+
+function tambahProp(dipakai, hasil, kelasName, dasar, type, body, suffixRel, namaUnik) {
+  const name = namaUnik(dasar, dipakai.get(kelasName), suffixRel)
+  dipakai.get(kelasName).add(name)
+  hasil.get(kelasName).push({ name, type, body })
+  return name
+}
+
+// Relasi associative: kelas asosiatif memegang dua atribut referential (satu
+// ke tiap ujung). Ujung → asosiatif berupa daftar; asosiatif → ujung tunggal.
+function tambahNavigasiAssociative(rel, kelasByName, dipakai, hasil, indeks, namaUnik) {
+  const asosiatif = kelasByName.get(rel.associativeClass)
+  if (!asosiatif) return
+  const ujung = [kelasByName.get(rel.from), kelasByName.get(rel.to)].filter(Boolean)
+  for (const k of ujung) {
+    const refAttr = asosiatif.attributes.find((a) => a.relId === rel.id && a.targetId === k.id)
+    const nameAttr = k.naming
+    if (!refAttr || !nameAttr) continue
+
+    const daftar = tambahProp(
+      dipakai, hasil, k.name, lowerFirst(asosiatif.name) + 's',
+      `List<${ident(asosiatif.name)}>`,
+      `${ident(asosiatif.name)}.instances.filter { it.${ident(refAttr.name)} == ${ident(nameAttr.name)} }`,
+      rel.id, namaUnik,
+    )
+    const dataDaftar = {
+      name: daftar, many: true, toClass: asosiatif.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    }
+    if (!indeks.has(`${k.name}|${rel.id}`)) indeks.set(`${k.name}|${rel.id}`, dataDaftar)
+    indeks.set(`${k.name}|${rel.id}|${asosiatif.name}`, dataDaftar)
+
+    const tunggal = tambahProp(
+      dipakai, hasil, asosiatif.name, lowerFirst(k.name),
+      `${ident(k.name)}?`,
+      `${ident(k.name)}.instances.firstOrNull { it.${ident(nameAttr.name)} == ${ident(refAttr.name)} }`,
+      rel.id, namaUnik,
+    )
+    const dataTunggal = {
+      name: tunggal, many: false, toClass: k.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    }
+    indeks.set(`${asosiatif.name}|${rel.id}|${k.name}`, dataTunggal)
+    if (!indeks.has(`${asosiatif.name}|${rel.id}`)) indeks.set(`${asosiatif.name}|${rel.id}`, dataTunggal)
+  }
+}
+
+// Relasi generalization: atribut referential subclass menunjuk naming
+// superclass. Subclass → superclass tunggal; superclass → tiap subclass daftar.
+function tambahNavigasiGeneralisasi(rel, kelasByName, dipakai, hasil, indeks, namaUnik) {
+  const superclass = kelasByName.get(rel.superclass)
+  if (!superclass) return
+  const nameAttr = superclass.naming
+  if (!nameAttr) return
+  const subs = (rel.subclasses ?? []).map((n) => kelasByName.get(n)).filter(Boolean)
+  for (const sub of subs) {
+    const refAttr = sub.attributes.find((a) => a.relId === rel.id)
+    if (!refAttr) continue
+
+    const keAtas = tambahProp(
+      dipakai, hasil, sub.name, lowerFirst(superclass.name),
+      `${ident(superclass.name)}?`,
+      `${ident(superclass.name)}.instances.firstOrNull { it.${ident(nameAttr.name)} == ${ident(refAttr.name)} }`,
+      rel.id, namaUnik,
+    )
+    const dataKeAtas = {
+      name: keAtas, many: false, toClass: superclass.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    }
+    indeks.set(`${sub.name}|${rel.id}`, dataKeAtas)
+    indeks.set(`${sub.name}|${rel.id}|${superclass.name}`, dataKeAtas)
+
+    const keBawah = tambahProp(
+      dipakai, hasil, superclass.name, lowerFirst(sub.name) + 's',
+      `List<${ident(sub.name)}>`,
+      `${ident(sub.name)}.instances.filter { it.${ident(refAttr.name)} == ${ident(nameAttr.name)} }`,
+      rel.id, namaUnik,
+    )
+    const dataKeBawah = {
+      name: keBawah, many: true, toClass: sub.name,
+      refAttr: refAttr.name, nameAttr: nameAttr.name,
+    }
+    indeks.set(`${superclass.name}|${rel.id}|${sub.name}`, dataKeBawah)
+    if (subs.length === 1) indeks.set(`${superclass.name}|${rel.id}`, dataKeBawah)
+  }
 }
 
 // Dipakai golden test T4 (bentuk lama) dan generator T5 (data lengkap).

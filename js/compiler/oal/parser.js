@@ -253,8 +253,9 @@ class Parser {
     const b = this.expectIdent()
     this.expectKw('across')
     const rel = this.expectIdent()
+    const using = this.parseUsing()
     this.expectSym(';')
-    return A.relate(a.value, b.value, rel.value, at(awal))
+    return A.relate(a.value, b.value, rel.value, at(awal), using)
   }
 
   parseUnrelate() {
@@ -269,8 +270,18 @@ class Parser {
     }
     this.expectKw('across')
     const rel = this.expectIdent()
+    const using = this.parseUsing()
     this.expectSym(';')
-    return A.unrelate(a.value, b.value, rel.value, at(awal))
+    return A.unrelate(a.value, b.value, rel.value, at(awal), using)
+  }
+
+  // "using <var>" opsional setelah across (relasi associative).
+  parseUsing() {
+    if (this.current.type === 'IDENT' && this.current.value === 'using') {
+      this.advance()
+      return this.expectIdent().value
+    }
+    return null
   }
 
   parseGenerate() {
@@ -547,7 +558,15 @@ class Parser {
 
     if (t.type === 'IDENT') {
       this.advance()
-      if (this.atSym('::')) return this.parseBridgeCall(t)
+      if (this.atSym('::')) {
+        // Enum::Value bukan panggilan bridge (bridge selalu diikuti '(').
+        if (this.peek(1).type === 'IDENT' && !(this.peek(2).type === 'SYMBOL' && this.peek(2).value === '(')) {
+          this.advance() // '::'
+          const nilai = this.expectIdent()
+          return A.enumLit(t.value, nilai.value, at(t))
+        }
+        return this.parseBridgeCall(t)
+      }
       if (this.atSym('.')) {
         this.advance()
         const member = this.expectIdent()

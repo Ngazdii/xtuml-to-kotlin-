@@ -68,11 +68,13 @@ export function isManyMult(mult) {
 
 const TIPE_SEDERHANA = {
   id: 'UUID',
+  unique_id: 'UUID',
   string: 'String',
   integer: 'Int',
   real: 'Double',
   boolean: 'Boolean',
   datetime: 'Instant',
+  timestamp: 'Instant',
   'string[]': 'MutableList<String>',
   'integer[]': 'MutableList<Int>',
 }
@@ -84,7 +86,9 @@ export function kotlinTypeOf(model, dataType) {
   if (ref !== null) return `${ident(resolveClass(model, ref[1]))}?`
   const set = /^inst_ref_set<(.+)>$/.exec(dataType)
   if (set !== null) return `MutableList<${ident(resolveClass(model, set[1]))}>`
-  return TIPE_SEDERHANA[dataType] ?? 'Any?'
+  if (TIPE_SEDERHANA[dataType]) return TIPE_SEDERHANA[dataType]
+  if ((model?.enums ?? []).some((e) => e.name === dataType)) return ident(dataType)
+  return 'Any?'
 }
 
 function resolveClass(model, nama) {
@@ -93,8 +97,10 @@ function resolveClass(model, nama) {
 }
 
 // Nilai default untuk tipe hasil fungsi bridge (spec §8.6).
-export function defaultForKotlinType(tipe) {
+export function defaultForKotlinType(tipe, model = null) {
   if (tipe === null || tipe === undefined) return null
+  const enumDef = (model?.enums ?? []).find((e) => e.name === tipe)
+  if (enumDef && enumDef.values.length > 0) return `${ident(enumDef.name)}.${ident(enumDef.values[0])}`
   if (tipe === 'UUID') return 'UUID.randomUUID()'
   if (tipe === 'String') return '""'
   if (tipe === 'Int') return '0'

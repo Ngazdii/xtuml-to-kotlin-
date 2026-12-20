@@ -33,12 +33,12 @@ export function select(card, variable, source, where, pos) {
   return node('Select', pos, { card, var: variable, source, where })
 }
 
-export function relate(a, b, rel, pos) {
-  return node('Relate', pos, { a, b, rel })
+export function relate(a, b, rel, pos, using = null) {
+  return node('Relate', pos, { a, b, rel, using })
 }
 
-export function unrelate(a, b, rel, pos) {
-  return node('Unrelate', pos, { a, b, rel })
+export function unrelate(a, b, rel, pos, using = null) {
+  return node('Unrelate', pos, { a, b, rel, using })
 }
 
 export function generate(label, event, args, target, pos) {
@@ -107,6 +107,10 @@ export function evtParam(name, pos) {
 
 export function opParam(name, pos) {
   return expr('OpParam', pos, { name })
+}
+
+export function enumLit(enumName, value, pos) {
+  return expr('EnumLit', pos, { enumName, value })
 }
 
 export function currentTime(pos) {

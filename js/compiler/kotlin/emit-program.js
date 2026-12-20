@@ -3,6 +3,7 @@
 // → fun main(). `gen` membawa AST, meta checker, navIndex, dan diagnostics T5.
 
 import { Writer } from './writer.js'
+import { ident } from './naming.js'
 import { writeRuntime } from './runtime.js'
 import { emitClass, buildNavigationData } from './emit-class.js'
 import { collectBridges, emitBridges } from './emit-bridge.js'
@@ -14,7 +15,12 @@ export function generateKotlin(model, asts, actions = {}, diagnostics = []) {
   writeRuntime(isi)
   isi.blank()
 
-  emitBridges(isi, collectBridges(model, asts))
+  emitBridges(isi, collectBridges(model, asts), model)
+
+  for (const enumDef of model.enums ?? []) {
+    isi.line(`enum class ${ident(enumDef.name)} { ${enumDef.values.map((v) => ident(v)).join(', ')} }`)
+    isi.blank()
+  }
 
   const { props: navigasi, indeks: navIndex } = buildNavigationData(model)
   const gen = { model, asts, actions, navIndex, diagnostics, fragments: [] }

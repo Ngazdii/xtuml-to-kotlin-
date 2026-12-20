@@ -68,20 +68,20 @@ export function collectBridges(model, asts) {
   return [...entitas.values()]
 }
 
-export function emitBridges(w, bridges) {
+export function emitBridges(w, bridges, model = null) {
   for (const entitas of bridges) {
     w.block(`object ${ident(entitas.name)}`, () => {
       if (entitas.functions.size === 0) {
         w.line('// tidak ada fungsi yang dideklarasikan')
         return
       }
-      for (const fungsi of entitas.functions.values()) emitBridgeFunction(w, entitas, fungsi)
+      for (const fungsi of entitas.functions.values()) emitBridgeFunction(w, entitas, fungsi, model)
     })
     w.blank()
   }
 }
 
-function emitBridgeFunction(w, entitas, fungsi) {
+function emitBridgeFunction(w, entitas, fungsi, model) {
   const params = fungsi.params.map((p) => `${ident(p.name)}: ${p.kotlinType}`).join(', ')
   const tipeKembali = fungsi.returnKotlin === null ? '' : `: ${fungsi.returnKotlin}`
   w.block(`fun ${ident(fungsi.name)}(${params})${tipeKembali}`, () => {
@@ -92,7 +92,7 @@ function emitBridgeFunction(w, entitas, fungsi) {
       const argumen = fungsi.params.map((p) => ident(p.name)).join(', ')
       w.line(`println(${awalan} + " " + listOf(${argumen}).joinToString(" "))`)
     }
-    const kembali = defaultForKotlinType(fungsi.returnKotlin)
+    const kembali = defaultForKotlinType(fungsi.returnKotlin, model)
     if (kembali !== null) w.line(`return ${kembali}`)
   })
 }

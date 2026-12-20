@@ -2,7 +2,7 @@
 // active class + state-nya. Dengan `demo`: jalankan operasi create/set/relate/
 // note/send/run dari JSON supaya jejak transisi tercetak oleh `handle`.
 
-import { ident, lowerFirst, eventTypeName, eventClassName } from './naming.js'
+import { ident, lowerFirst, eventTypeName, eventClassName, operationName } from './naming.js'
 import { kutipKotlin } from '../normalize.js'
 
 export function emitMain(w, model) {
@@ -33,8 +33,10 @@ function emitDemo(w, model, operasi) {
       emitCreate(w, model, op, vars)
     } else if (op.op === 'relate') {
       emitRelate(w, model, op, vars)
+    } else if (op.op === 'invoke') {
+      emitInvoke(w, model, op, vars)
     } else if (op.op === 'send') {
-      emitSend(w, op, vars)
+      emitSend(w, model, op, vars)
     } else if (op.op === 'run') {
       w.line('Engine.run()')
     }
@@ -50,17 +52,34 @@ function emitCreate(w, model, op, vars) {
   for (const [nama, nilai] of Object.entries(op.set ?? {})) {
     const atribut = kelas.attributes.find((a) => a.name === nama)
     if (atribut === null || atribut === undefined) continue
-    w.line(`${variabel}.${ident(nama)} = ${nilaiKotlin(nilai, atribut.dataType)}`)
+    w.line(`${variabel}.${ident(nama)} = ${nilaiKotlin(model, nilai, atribut.dataType)}`)
   }
 }
 
 function emitRelate(w, model, op, vars) {
   const rel = model.relationships.find((r) => r.id === op.rel)
-  if (rel === null || rel === undefined || rel.holder === null) return
+  if (rel === null || rel === undefined) return
   const a = vars.get(ident(op.a))
   const b = vars.get(ident(op.b))
-  const holderVar = a?.name === rel.holder ? ident(op.a) : ident(op.b)
-  const targetVar = a?.name === rel.holder ? ident(op.b) : ident(op.a)
+  if (!a || !b) return
+
+  if (rel.type === 'generalization') {
+    const superName = rel.superclass
+    const subs = rel.subclasses ?? []
+    const superVar = a.name === superName ? ident(op.a) : (b.name === superName ? ident(op.b) : null)
+    const subVar = subs.includes(a.name) ? ident(op.a) : (subs.includes(b.name) ? ident(op.b) : null)
+    const superclass = model.classes.find((k) => k.name === superName)
+    const subclass = subs.includes(a.name) ? a : (subs.includes(b.name) ? b : null)
+    const refAttr = subclass?.attributes.find((x) => x.relId === rel.id)
+    const nameAttr = superclass?.naming
+    if (!superVar || !subVar || !refAttr || !nameAttr) return
+    w.line(`${subVar}.${ident(refAttr.name)} = ${superVar}.${ident(nameAttr.name)}`)
+    return
+  }
+
+  if (rel.holder === null) return
+  const holderVar = a.name === rel.holder ? ident(op.a) : ident(op.b)
+  const targetVar = a.name === rel.holder ? ident(op.b) : ident(op.a)
   const holder = model.classes.find((k) => k.name === rel.holder)
   const target = model.classes.find((k) => k.name === rel.target)
   const refAttr = holder?.attributes.find((x) => x.relId === rel.id)
@@ -69,12 +88,38 @@ function emitRelate(w, model, op, vars) {
   w.line(`${holderVar}.${ident(refAttr.name)} = ${targetVar}.${ident(nameAttr.name)}`)
 }
 
-function emitSend(w, op, vars) {
+function emitInvoke(w, model, op, vars) {
+  const kelas = vars.get(ident(op.target))
+  if (kelas === null || kelas === undefined) return
+  const operasi = kelas.operations.find((o) => o.name === op.operation)
+  if (operasi === undefined) return
+  const args = op.args ?? {}
+  const teks = operasi.params.map((p) => {
+    const nilai = args[p.name]
+    const isi = isObject(nilai) && typeof nilai.ref === 'string'
+      ? refText(nilai.ref)
+      : nilaiKotlin(model, nilai, p.type)
+    return `${ident(p.name)} = ${isi}`
+  }).join(', ')
+  w.line(`${ident(op.target)}.${operationName(kelas, op.operation)}(${teks})`)
+}
+
+function refText(ref) {
+  const bagian = String(ref).split('.')
+  if (bagian.length !== 2) return ident(String(ref))
+  return `${ident(bagian[0])}.${ident(bagian[1])}`
+}
+
+function isObject(nilai) {
+  return typeof nilai === 'object' && nilai !== null && !Array.isArray(nilai)
+}
+
+function emitSend(w, model, op, vars) {
   const kelas = vars.get(ident(op.target))
   if (kelas === null || kelas === undefined) return
   const event = kelas.events.find((e) => e.name === op.event)
   if (event === undefined) return
-  const args = event.params.map((p) => `${ident(p.name)} = ${nilaiKotlin(op.args?.[p.name], p.type)}`).join(', ')
+  const args = event.params.map((p) => `${ident(p.name)} = ${nilaiKotlin(model, op.args?.[p.name], p.type)}`).join(', ')
   const pesan = `${eventTypeName(kelas)}.${eventClassName(event.name)}(${args})`
   w.line(`Engine.post(${ident(op.target)}, ${pesan}, false)`)
 }
@@ -86,14 +131,24 @@ function resolveClass(model, nama) {
 }
 
 // Literal demo JSON → literal Kotlin. Tipe datang dari model (R12: tidak menebak).
-function nilaiKotlin(nilai, tipe) {
+function nilaiKotlin(model, nilai, tipe) {
+  if (typeof nilai === 'string' && nilai.includes('::')) {
+    const bagian = nilai.split('::')
+    if (bagian.length === 2) return `${ident(bagian[0])}.${ident(bagian[1])}`
+  }
+  if ((model?.enums ?? []).some((e) => e.name === tipe)) {
+    const enumDef = model.enums.find((e) => e.name === tipe)
+    if (enumDef && typeof nilai === 'string' && enumDef.values.includes(nilai)) {
+      return `${ident(enumDef.name)}.${ident(nilai)}`
+    }
+  }
   if (tipe === 'string' || tipe.startsWith('inst_ref<')) return kutipKotlin(String(nilai))
   if (tipe === 'real') return realText(nilai)
   if (tipe === 'boolean') return nilai ? 'true' : 'false'
-  if (tipe === 'id') return `UUID.fromString(${kutipKotlin(String(nilai))})`
-  if (tipe === 'datetime') return `Instant.parse(${kutipKotlin(String(nilai))})`
+  if (tipe === 'id' || tipe === 'unique_id') return `UUID.fromString(${kutipKotlin(String(nilai))})`
+  if (tipe === 'datetime' || tipe === 'timestamp') return `Instant.parse(${kutipKotlin(String(nilai))})`
   if (tipe === 'string[]' || tipe === 'integer[]') {
-    const isi = Array.isArray(nilai) ? nilai.map((v) => nilaiKotlin(v, tipe === 'string[]' ? 'string' : 'integer')).join(', ') : ''
+    const isi = Array.isArray(nilai) ? nilai.map((v) => nilaiKotlin(model, v, tipe === 'string[]' ? 'string' : 'integer')).join(', ') : ''
     return `mutableListOf(${isi})`
   }
   return String(nilai)

@@ -34,10 +34,12 @@ function gambarBox(induk, box) {
     transform: `translate(${box.x} ${box.y})`,
     'data-class': box.name,
     'data-kind': box.kind,
+    'data-associative': box.associative ? 'true' : null,
   })
   const kelas = box.external ? 'box-external' : box.active ? 'box-active' : 'box-passive'
+  const kelasBox = box.associative ? `${kelas} box-associative` : kelas
   grup.appendChild(svgEl('rect', {
-    x: 0, y: 0, width: box.width, height: box.height, rx: 5, class: kelas,
+    x: 0, y: 0, width: box.width, height: box.height, rx: 5, class: kelasBox,
   }))
   grup.appendChild(teksSvg({ x: 10, y: box.layout.titleBaseline, 'font-weight': 'bold' }, box.name))
   grup.appendChild(teksSvg({
@@ -98,10 +100,11 @@ function gambarEdge(induk, edge) {
     'data-relasi': edge.id,
     'data-from': edge.from,
     'data-to': edge.to,
+    'data-associative': edge.associative ? 'true' : null,
   })
   grup.appendChild(svgEl('path', {
     d: pathEdge(edge),
-    class: `relasi${edge.dashed ? ' terlewati' : ''}`,
+    class: `relasi${edge.dashed ? ' terlewati' : ''}${edge.associative ? ' asosiasi' : ''}`,
   }))
   gambarLabel(grup, edge.idLabel, 'label label-relasi')
   if (edge.fromLabel) {

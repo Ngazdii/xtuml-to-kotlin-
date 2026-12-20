@@ -1,0 +1,1304 @@
+{
+  "type": "subsystem",
+  "sub_id": "cafe2",
+  "sub_name": "cafe_order_management",
+  "enums": [
+    {
+      "enum_id": "E1",
+      "enum_name": "TableStatus",
+      "values": [
+        "Free",
+        "Occupied",
+        "Cleaning"
+      ]
+    },
+    {
+      "enum_id": "E2",
+      "enum_name": "OrderStatus",
+      "values": [
+        "Draft",
+        "Submitted",
+        "InKitchen",
+        "Ready",
+        "Served",
+        "Paying",
+        "Paid",
+        "Cancelled"
+      ]
+    },
+    {
+      "enum_id": "E3",
+      "enum_name": "TicketStatus",
+      "values": [
+        "Queued",
+        "Preparing",
+        "Ready",
+        "Completed",
+        "Voided"
+      ]
+    },
+    {
+      "enum_id": "E4",
+      "enum_name": "BeverageCategory",
+      "values": [
+        "Coffee",
+        "NonCoffee"
+      ]
+    },
+    {
+      "enum_id": "E5",
+      "enum_name": "PaymentMethod",
+      "values": [
+        "Cash",
+        "Qris",
+        "Card"
+      ]
+    },
+    {
+      "enum_id": "E6",
+      "enum_name": "FoodCategory",
+      "values": [
+        "Snack",
+        "Dessert"
+      ]
+    }
+  ],
+  "model": [
+    {
+      "type": "class",
+      "class_id": "1",
+      "class_name": "Table",
+      "KL": "TBL",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "tableId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "number",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "seats",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "TableStatus",
+          "default_value": "TableStatus::Free"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "tableId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "number"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "hasActiveOrders(): boolean",
+          "scope": "instance",
+          "action": "select many orders related by self->ORD[R1];\nfor each ord in orders\n  if (ord.status != OrderStatus::Draft)\n    if (ord.status != OrderStatus::Paid)\n      if (ord.status != OrderStatus::Cancelled)\n        return true;\n      end if;\n    end if;\n  end if;\nend for;\nreturn false;"
+        }
+      ],
+      "initial_state": "Free",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Free",
+          "state_event": [
+            {
+              "event": "Occupy",
+              "to": "Occupied"
+            }
+          ],
+          "ignored_events": [
+            "Release",
+            "Cleaned"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = TableStatus::Free;\nassign busy = self.hasActiveOrders();\nif (busy)\n  generate TBL1:Occupy() to self;\nend if;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Occupied",
+          "state_event": [
+            {
+              "event": "Release",
+              "to": "Cleaning"
+            }
+          ],
+          "ignored_events": [
+            "Occupy",
+            "Cleaned"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = TableStatus::Occupied;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Cleaning",
+          "state_event": [
+            {
+              "event": "Cleaned",
+              "to": "Free"
+            }
+          ],
+          "ignored_events": [
+            "Occupy",
+            "Release"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = TableStatus::Cleaning;\nNotify::scheduleCleaning(tableNumber: self.number);"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "2",
+      "class_name": "Order",
+      "KL": "ORD",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "orderId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "tableId",
+          "data_type": "unique_id",
+          "related_class_id": "1",
+          "related_class_name": "Table",
+          "relationship_id": "R1",
+          "referred_attribute": "tableId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "submittedAt",
+          "data_type": "timestamp"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "paidAt",
+          "data_type": "timestamp"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "OrderStatus",
+          "default_value": "OrderStatus::Draft"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "paymentMethod",
+          "data_type": "PaymentMethod",
+          "default_value": "PaymentMethod::Cash"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "total",
+          "data_type": "real",
+          "default_value": 0.0
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "amountPaid",
+          "data_type": "real",
+          "default_value": 0.0
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "change",
+          "data_type": "real",
+          "default_value": 0.0
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "orderId"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "addItem(menuItemId: unique_id, quantity: integer)",
+          "scope": "instance",
+          "action": "if (self.status != OrderStatus::Draft)\n  LOG::LogInfo(message: \"Items can only be added while the order is Draft\");\n  return;\nend if;\nif (param.quantity <= 0)\n  LOG::LogFailure(message: \"Quantity must be positive\");\n  return;\nend if;\nselect any item from instances of MNU where (selected.menuItemId == param.menuItemId);\nif (empty item)\n  LOG::LogFailure(message: \"Menu item not found\");\n  return;\nend if;\nassign ok = item.canServe(portions: param.quantity);\nif (not ok)\n  LOG::LogInfo(message: \"Insufficient stock for \" + item.name);\n  return;\nend if;\nselect any line related by self->OIT[R3] where (selected.menuItemId == param.menuItemId);\nif (empty line)\n  create object instance line of OIT;\n  relate self to item across R3 using line;\n  assign line.quantity = param.quantity;\nelse\n  assign line.quantity = line.quantity + param.quantity;\nend if;\nassign line.subtotal = item.price * line.quantity;\nitem.reduceStock(portions: param.quantity);\nif (item.stockPortions <= 0)\n  item.markUnavailable();\nend if;\nassign self.total = self.calculateTotal();"
+        },
+        {
+          "signature": "removeItem(menuItemId: unique_id)",
+          "scope": "instance",
+          "action": "if (self.status != OrderStatus::Draft)\n  LOG::LogInfo(message: \"Items can only be removed while the order is Draft\");\n  return;\nend if;\nselect any line related by self->OIT[R3] where (selected.menuItemId == param.menuItemId);\nif (empty line)\n  return;\nend if;\nselect one item related by line->MNU[R3];\nif (not_empty item)\n  item.restock(portions: line.quantity);\n  unrelate self from item across R3 using line;\nend if;\ndelete object instance line;\nassign self.total = self.calculateTotal();"
+        },
+        {
+          "signature": "calculateTotal(): real",
+          "scope": "instance",
+          "action": "select many lines related by self->OIT[R3];\nassign sum = 0.0;\nfor each line in lines\n  assign sum = sum + line.subtotal;\nend for;\nreturn sum;"
+        },
+        {
+          "signature": "releaseStock()",
+          "scope": "instance",
+          "action": "select many lines related by self->OIT[R3];\nfor each line in lines\n  select one item related by line->MNU[R3];\n  if (not_empty item)\n    item.restock(portions: line.quantity);\n  end if;\nend for;"
+        }
+      ],
+      "initial_state": "Draft",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Draft",
+          "state_event": [
+            {
+              "event": "Submit",
+              "to": "Submitted"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "ignored_events": [
+            "Serve",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "KitchenDone",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Draft;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Submitted",
+          "state_event": [
+            {
+              "event": "SendToKitchen",
+              "to": "InKitchen"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "KitchenDone",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Submitted;\nassign self.submittedAt = TIM::current_clock();\nassign self.total = self.calculateTotal();\nselect many lines related by self->OIT[R3];\nif (cardinality lines == 0 or self.total <= 0.0)\n  LOG::LogInfo(message: \"Empty order, cancelling\");\n  generate ORD5:Cancel() to self;\nelse\n  select one tbl related by self->TBL[R1];\n  if (not_empty tbl)\n    generate TBL1:Occupy() to tbl;\n  end if;\n  create object instance tkt of TKT;\n  relate self to tkt across R2;\n  assign tkt.queuedAt = TIM::current_clock();\n  generate ORD2:SendToKitchen() to self;\nend if;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "InKitchen",
+          "state_event": [
+            {
+              "event": "KitchenDone",
+              "to": "Ready"
+            },
+            {
+              "event": "Cancel",
+              "to": "Cancelled"
+            }
+          ],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::InKitchen;\nselect one tkt related by self->TKT[R2];\nif (not_empty tkt)\n  generate TKT1:Accept() to tkt;\nend if;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "Ready",
+          "state_event": [
+            {
+              "event": "Serve",
+              "to": "Served"
+            }
+          ],
+          "ignored_events": [
+            "Submit",
+            "Cancel",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "KitchenDone",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Ready;\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  if (tbl.status != TableStatus::Cleaning)\n    Notify::callWaiter(tableNumber: tbl.number, message: \"Order ready\");\n  end if;\nend if;"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Served",
+          "state_event": [
+            {
+              "event": "Pay",
+              "to": "Paying"
+            }
+          ],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Cancel"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "KitchenDone",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Served;\nselect one tkt related by self->TKT[R2];\nif (not_empty tkt)\n  if (tkt.status == TicketStatus::Ready)\n    generate TKT3:Collected() to tkt;\n  end if;\nend if;"
+        },
+        {
+          "state_id": "6",
+          "state_name": "Paying",
+          "state_event": [
+            {
+              "event": "PaymentOk",
+              "to": "Paid"
+            },
+            {
+              "event": "PaymentShort",
+              "to": "Served"
+            }
+          ],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Cancel",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "KitchenDone"
+          ],
+          "action": "assign self.status = OrderStatus::Paying;\nassign self.amountPaid = rcvd_evt.amountPaid;\nassign self.paymentMethod = rcvd_evt.method;\nif (self.amountPaid >= self.total)\n  if (self.paymentMethod != PaymentMethod::Cash)\n    PG::requestPayment(orderId: self.orderId, amount: self.total, method: self.paymentMethod);\n  end if;\n  assign self.change = self.amountPaid - self.total;\n  generate ORD7:PaymentOk() to self;\nelse\n  assign self.change = 0.0;\n  LOG::LogInfo(message: \"Payment insufficient\");\n  generate ORD8:PaymentShort() to self;\nend if;"
+        },
+        {
+          "state_id": "7",
+          "state_name": "Paid",
+          "state_event": [],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Cancel",
+            "Pay"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "KitchenDone",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Paid;\nassign self.paidAt = TIM::current_clock();\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  assign busy = tbl.hasActiveOrders();\n  if (not busy)\n    generate TBL2:Release() to tbl;\n  end if;\nend if;"
+        },
+        {
+          "state_id": "8",
+          "state_name": "Cancelled",
+          "state_event": [],
+          "ignored_events": [
+            "Submit",
+            "Serve",
+            "Cancel",
+            "Pay",
+            "KitchenDone"
+          ],
+          "cant_happen_events": [
+            "SendToKitchen",
+            "PaymentOk",
+            "PaymentShort"
+          ],
+          "action": "assign self.status = OrderStatus::Cancelled;\nself.releaseStock();\nselect one tkt related by self->TKT[R2];\nif (not_empty tkt)\n  generate TKT4:Void() to tkt;\nend if;\nselect one tbl related by self->TBL[R1];\nif (not_empty tbl)\n  assign busy = tbl.hasActiveOrders();\n  if (not busy)\n    generate TBL2:Release() to tbl;\n  end if;\nend if;"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "3",
+      "class_name": "OrderItem",
+      "KL": "OIT",
+      "is_associative": true,
+      "associative_rel": "R3",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "orderId",
+          "data_type": "unique_id",
+          "related_class_id": "2",
+          "related_class_name": "Order",
+          "relationship_id": "R3",
+          "referred_attribute": "orderId"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "unique_id",
+          "related_class_id": "4",
+          "related_class_name": "MenuItem",
+          "relationship_id": "R3",
+          "referred_attribute": "menuItemId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "quantity",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "subtotal",
+          "data_type": "real"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "orderId",
+            "menuItemId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "4",
+      "class_name": "MenuItem",
+      "KL": "MNU",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "name",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "price",
+          "data_type": "real"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "stockPortions",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isActive",
+          "data_type": "boolean",
+          "default_value": true
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "menuItemId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "name"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "canServe(portions: integer): boolean",
+          "scope": "instance",
+          "action": "return self.isActive and self.stockPortions >= param.portions;"
+        },
+        {
+          "signature": "reduceStock(portions: integer)",
+          "scope": "instance",
+          "action": "assign self.stockPortions = self.stockPortions - param.portions;"
+        },
+        {
+          "signature": "restock(portions: integer)",
+          "scope": "instance",
+          "action": "assign self.stockPortions = self.stockPortions + param.portions;\nassign self.isActive = true;"
+        },
+        {
+          "signature": "markUnavailable()",
+          "scope": "instance",
+          "action": "assign self.isActive = false;"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "5",
+      "class_name": "Food",
+      "KL": "FOD",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "unique_id",
+          "related_class_id": "4",
+          "related_class_name": "MenuItem",
+          "relationship_id": "R4",
+          "referred_attribute": "menuItemId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "category",
+          "data_type": "FoodCategory",
+          "default_value": "FoodCategory::Snack"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isVegetarian",
+          "data_type": "boolean"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "calories",
+          "data_type": "integer"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "menuItemId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "6",
+      "class_name": "Beverage",
+      "KL": "BEV",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "menuItemId",
+          "data_type": "unique_id",
+          "related_class_id": "4",
+          "related_class_name": "MenuItem",
+          "relationship_id": "R4",
+          "referred_attribute": "menuItemId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "category",
+          "data_type": "BeverageCategory",
+          "default_value": "BeverageCategory::Coffee"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "volumeMl",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isCold",
+          "data_type": "boolean"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "menuItemId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "7",
+      "class_name": "KitchenTicket",
+      "KL": "TKT",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "ticketId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "orderId",
+          "data_type": "unique_id",
+          "related_class_id": "2",
+          "related_class_name": "Order",
+          "relationship_id": "R2",
+          "referred_attribute": "orderId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "TicketStatus",
+          "default_value": "TicketStatus::Queued"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "queuedAt",
+          "data_type": "timestamp"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "startedAt",
+          "data_type": "timestamp"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "readyAt",
+          "data_type": "timestamp"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "ticketId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "orderId"
+          ]
+        }
+      ],
+      "operations": [],
+      "initial_state": "Queued",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Queued",
+          "state_event": [
+            {
+              "event": "Accept",
+              "to": "Preparing"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "ignored_events": [],
+          "cant_happen_events": [
+            "Done",
+            "Collected"
+          ],
+          "action": "assign self.status = TicketStatus::Queued;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Preparing",
+          "state_event": [
+            {
+              "event": "Done",
+              "to": "Ready"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "ignored_events": [],
+          "cant_happen_events": [
+            "Accept",
+            "Collected"
+          ],
+          "action": "assign self.status = TicketStatus::Preparing;\nassign self.startedAt = TIM::current_clock();\nselect one tbl related by self->ORD[R2]->TBL[R1];\nif (not_empty tbl)\n  KP::printTicket(ticketId: self.ticketId, tableNumber: tbl.number);\nend if;\n// Simulasi: dapur dianggap selesai seketika (di sistem nyata, koki yang memicu Done).\ngenerate TKT2:Done() to self;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Ready",
+          "state_event": [
+            {
+              "event": "Collected",
+              "to": "Completed"
+            },
+            {
+              "event": "Void",
+              "to": "Voided"
+            }
+          ],
+          "ignored_events": [],
+          "cant_happen_events": [
+            "Accept",
+            "Done"
+          ],
+          "action": "assign self.status = TicketStatus::Ready;\nassign self.readyAt = TIM::current_clock();\nselect one ord related by self->ORD[R2];\nif (not_empty ord)\n  generate ORD3:KitchenDone() to ord;\nend if;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "Completed",
+          "state_event": [],
+          "ignored_events": [
+            "Void",
+            "Collected"
+          ],
+          "cant_happen_events": [
+            "Accept",
+            "Done"
+          ],
+          "action": "assign self.status = TicketStatus::Completed;"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Voided",
+          "state_event": [],
+          "ignored_events": [
+            "Void",
+            "Accept",
+            "Done",
+            "Collected"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = TicketStatus::Voided;\nLOG::LogInfo(message: \"Ticket voided\");"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "8",
+      "class_name": "KitchenPrinter",
+      "KL": "KP",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "printTicket(ticketId: unique_id, tableNumber: integer)"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "9",
+      "class_name": "PaymentGateway",
+      "KL": "PG",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "requestPayment(orderId: unique_id, amount: real, method: PaymentMethod)"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "10",
+      "class_name": "Logger",
+      "KL": "LOG",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "LogInfo(message: string)",
+        "LogFailure(message: string)"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "11",
+      "class_name": "Time",
+      "KL": "TIM",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "current_clock(): timestamp"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "12",
+      "class_name": "Notifier",
+      "KL": "Notify",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "scheduleCleaning(tableNumber: integer)",
+        "callWaiter(tableNumber: integer, message: string)"
+      ],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "1",
+      "from_class_role": "hosts",
+      "from_class_multiplicity": "1",
+      "to_class": "2",
+      "to_class_role": "is_placed_at",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R2",
+      "type": "binary",
+      "from_class": "2",
+      "from_class_role": "is_prepared_via",
+      "from_class_multiplicity": "1",
+      "to_class": "7",
+      "to_class_role": "prepares",
+      "to_class_multiplicity": "0_1",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R3",
+      "type": "associative",
+      "from_class": "2",
+      "from_class_role": "contains",
+      "from_class_multiplicity": "0_star",
+      "to_class": "4",
+      "to_class_role": "is_part_of",
+      "to_class_multiplicity": "0_star",
+      "associative_class": "3",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R4",
+      "type": "generalization",
+      "superclass": "4",
+      "subclasses": [
+        "5",
+        "6"
+      ],
+      "superclass_role": "is_a",
+      "subclass_role": "specializes",
+      "is_disjoint": true,
+      "is_complete": true,
+      "is_referential": true
+    }
+  ],
+  "events": [
+    {
+      "event_id": "TBL1",
+      "class_id": "1",
+      "event_name": "Occupy",
+      "parameters": []
+    },
+    {
+      "event_id": "TBL2",
+      "class_id": "1",
+      "event_name": "Release",
+      "parameters": []
+    },
+    {
+      "event_id": "TBL3",
+      "class_id": "1",
+      "event_name": "Cleaned",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD1",
+      "class_id": "2",
+      "event_name": "Submit",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD2",
+      "class_id": "2",
+      "event_name": "SendToKitchen",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD3",
+      "class_id": "2",
+      "event_name": "KitchenDone",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD4",
+      "class_id": "2",
+      "event_name": "Serve",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD5",
+      "class_id": "2",
+      "event_name": "Cancel",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD6",
+      "class_id": "2",
+      "event_name": "Pay",
+      "parameters": [
+        "amountPaid: real",
+        "method: PaymentMethod"
+      ]
+    },
+    {
+      "event_id": "ORD7",
+      "class_id": "2",
+      "event_name": "PaymentOk",
+      "parameters": []
+    },
+    {
+      "event_id": "ORD8",
+      "class_id": "2",
+      "event_name": "PaymentShort",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT1",
+      "class_id": "7",
+      "event_name": "Accept",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT2",
+      "class_id": "7",
+      "event_name": "Done",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT3",
+      "class_id": "7",
+      "event_name": "Collected",
+      "parameters": []
+    },
+    {
+      "event_id": "TKT4",
+      "class_id": "7",
+      "event_name": "Void",
+      "parameters": []
+    }
+  ],
+  "demo": [
+    {
+      "op": "create",
+      "class": "Table",
+      "var": "t1",
+      "set": {
+        "number": 5,
+        "seats": 4
+      }
+    },
+    {
+      "op": "create",
+      "class": "Table",
+      "var": "t2",
+      "set": {
+        "number": 6,
+        "seats": 2
+      }
+    },
+    {
+      "op": "create",
+      "class": "MenuItem",
+      "var": "m1",
+      "set": {
+        "name": "Latte",
+        "price": 28000.0,
+        "stockPortions": 10,
+        "isActive": true
+      }
+    },
+    {
+      "op": "create",
+      "class": "Beverage",
+      "var": "b1",
+      "set": {
+        "category": "BeverageCategory::Coffee",
+        "volumeMl": 250,
+        "isCold": false
+      }
+    },
+    {
+      "op": "relate",
+      "a": "m1",
+      "b": "b1",
+      "rel": "R4"
+    },
+    {
+      "op": "create",
+      "class": "MenuItem",
+      "var": "m2",
+      "set": {
+        "name": "Croissant",
+        "price": 22000.0,
+        "stockPortions": 1,
+        "isActive": true
+      }
+    },
+    {
+      "op": "create",
+      "class": "Food",
+      "var": "f1",
+      "set": {
+        "category": "FoodCategory::Snack",
+        "isVegetarian": true,
+        "calories": 310
+      }
+    },
+    {
+      "op": "relate",
+      "a": "m2",
+      "b": "f1",
+      "rel": "R4"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 1: 2 Latte + 1 Croissant lewat addItem, stok Croissant habis, bayar kurang lalu cukup"
+    },
+    {
+      "op": "create",
+      "class": "Order",
+      "var": "o1"
+    },
+    {
+      "op": "relate",
+      "a": "o1",
+      "b": "t1",
+      "rel": "R1"
+    },
+    {
+      "op": "invoke",
+      "target": "o1",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m1.menuItemId"
+        },
+        "quantity": 2
+      }
+    },
+    {
+      "op": "invoke",
+      "target": "o1",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m2.menuItemId"
+        },
+        "quantity": 1
+      }
+    },
+    {
+      "op": "note",
+      "text": "Croissant tinggal 0: addItem kedua harus ditolak (Insufficient stock), total tetap 78000"
+    },
+    {
+      "op": "invoke",
+      "target": "o1",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m2.menuItemId"
+        },
+        "quantity": 1
+      }
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Submit"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pesanan disajikan"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Serve"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pembayaran kurang (50000 < 78000): kembali ke Served, tiket tidak dikirimi Collected lagi"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Pay",
+      "args": {
+        "amountPaid": 50000.0,
+        "method": "PaymentMethod::Cash"
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Pembayaran cukup (100000, QRIS), kembalian 22000"
+    },
+    {
+      "op": "send",
+      "target": "o1",
+      "event": "Pay",
+      "args": {
+        "amountPaid": 100000.0,
+        "method": "PaymentMethod::Qris"
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Meja t1 dibersihkan"
+    },
+    {
+      "op": "send",
+      "target": "t1",
+      "event": "Cleaned"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 2: pesanan kosong otomatis dibatalkan; meja t2 tetap Free (Release diabaikan)"
+    },
+    {
+      "op": "create",
+      "class": "Order",
+      "var": "o2"
+    },
+    {
+      "op": "relate",
+      "a": "o2",
+      "b": "t2",
+      "rel": "R1"
+    },
+    {
+      "op": "send",
+      "target": "o2",
+      "event": "Submit"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 3: gabung item duplikat, removeItem mengembalikan stok, cancel di Draft"
+    },
+    {
+      "op": "create",
+      "class": "Order",
+      "var": "o3"
+    },
+    {
+      "op": "relate",
+      "a": "o3",
+      "b": "t2",
+      "rel": "R1"
+    },
+    {
+      "op": "invoke",
+      "target": "o3",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m1.menuItemId"
+        },
+        "quantity": 3
+      }
+    },
+    {
+      "op": "invoke",
+      "target": "o3",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m1.menuItemId"
+        },
+        "quantity": 2
+      }
+    },
+    {
+      "op": "note",
+      "text": "Baris Latte digabung jadi quantity 5, stok Latte 8 -> 3"
+    },
+    {
+      "op": "invoke",
+      "target": "o3",
+      "operation": "removeItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m1.menuItemId"
+        }
+      }
+    },
+    {
+      "op": "note",
+      "text": "Stok Latte kembali 8, total 0"
+    },
+    {
+      "op": "invoke",
+      "target": "o3",
+      "operation": "addItem",
+      "args": {
+        "menuItemId": {
+          "ref": "m1.menuItemId"
+        },
+        "quantity": 1
+      }
+    },
+    {
+      "op": "send",
+      "target": "o3",
+      "event": "Cancel"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Cancel di Draft: stok dikembalikan (Latte 8), Release ke t2 diabaikan"
+    }
+  ],
+  "notes": [
+    "Tipe data: unique_id, integer, real, string, boolean, timestamp, dan enumeration bernama. Atribut referensial bertipe sama dengan identifier yang dirujuk (unique_id).",
+    "Setiap state memiliki seluruh sel event: state_event (transisi), ignored_events, atau cant_happen_events. initial_state ditandai per class. Aksi initial state tidak dijalankan saat create, sehingga nilai awal diisi lewat default_value atau oleh pembuat instance.",
+    "Stok direservasi saat addItem, dikembalikan saat removeItem atau Cancel. OrderItem unik per (orderId, menuItemId), item yang sama digabung.",
+    "Meja hanya dilepas jika tidak ada order aktif (Submitted s.d. Paying). Order Draft tidak menahan meja.",
+    "Ekstensi di luar xtUML murni (butuh dukungan tool): identifiers, initial_state, ignored_events, cant_happen_events, scope pada operation, referred_attribute, is_disjoint/is_complete, dan operasi demo 'invoke' dengan args {ref: var.atribut}.",
+    "Atribut status pada Table/Order/KitchenTicket adalah cerminan state yang disengaja untuk ditampilkan dan dipakai guard; sumber kebenarannya tetap state machine."
+  ]
+}
