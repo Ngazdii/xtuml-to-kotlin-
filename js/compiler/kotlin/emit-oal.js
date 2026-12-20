@@ -115,6 +115,11 @@ class Emitter {
   defaultFor(tipe) {
     if (T.isRef(tipe)) return 'null'
     if (T.isSet(tipe)) return 'emptyList()'
+    if (T.isEnum(tipe)) {
+      const nama = T.enumName(tipe)
+      const enumDef = (this.model?.enums ?? []).find((e) => e.name === nama)
+      return enumDef && enumDef.values.length > 0 ? `${ident(nama)}.${ident(enumDef.values[0])}` : 'null'
+    }
     const peta = {
       integer: '0',
       real: '0.0',
@@ -220,7 +225,9 @@ class Emitter {
     for (const hop of source.hops) {
       const relId = hop.resolved?.relation
       if (!relId) return null
-      const prop = this.gen.navIndex.get(`${kelas.name}|${relId}`)
+      const tujuan = hop.resolved?.to
+      const prop = (tujuan ? this.gen.navIndex.get(`${kelas.name}|${relId}|${tujuan}`) : null)
+        ?? this.gen.navIndex.get(`${kelas.name}|${relId}`)
       if (!prop) return null
 
       if (many) {
@@ -251,6 +258,12 @@ class Emitter {
 
   relate(node, w, unrelate) {
     const rel = this.cariRelasi(node.rel)
+    if (rel && !rel.skipped && rel.type === 'associative') {
+      return this.relateAssociative(node, w, unrelate, rel)
+    }
+    if (rel && !rel.skipped && rel.type === 'generalization') {
+      return this.relateGeneralization(node, w, unrelate, rel)
+    }
     if (!rel || rel.holder === null || rel.skipped) {
       this.warn(`relasi "${node.rel}" tidak bisa di-${unrelate ? 'unrelate' : 'relate'}`, node.pos)
       w.line(`// OAL (belum diterjemahkan): ${unrelate ? 'unrelate' : 'relate'} ${node.a} ${unrelate ? 'from' : 'to'} ${node.b} across ${node.rel}`)
@@ -286,6 +299,57 @@ class Emitter {
       w.line(`${this.refAccess(operandHolder)}.${ident(refAttr.name)} = null`)
     } else {
       w.line(`${this.refAccess(operandHolder)}.${ident(refAttr.name)} = ${this.refAccess(operandTarget)}.${ident(nameAttr.name)}`)
+    }
+  }
+
+  relateAssociative(node, w, unrelate, rel) {
+    const asosiatif = this.resolveClass(rel.associativeClass)
+    if (!asosiatif || typeof node.using !== 'string') {
+      this.warn(`relasi associative "${rel.id}" membutuhkan "using <variabel>"`, node.pos)
+      w.line(`// OAL (belum diterjemahkan): ${unrelate ? 'unrelate' : 'relate'} ${node.a} ${unrelate ? 'from' : 'to'} ${node.b} across ${node.rel}`)
+      return
+    }
+    const operands = [
+      { node: node.a, kelas: this.classOf(node.a) },
+      { node: node.b, kelas: this.classOf(node.b) },
+    ]
+    const wadah = this.refAccess(node.using)
+    for (const attr of asosiatif.attributes) {
+      if (attr.relId !== rel.id) continue
+      if (unrelate) {
+        w.line(`${wadah}.${ident(attr.name)} = null`)
+        continue
+      }
+      const pasangan = operands.find((o) => o.kelas && o.kelas.id === attr.targetId)
+      if (!pasangan || !pasangan.kelas.naming) {
+        this.warn(`relasi associative "${rel.id}" tidak dapat mencocokkan operand`, node.pos)
+        return
+      }
+      w.line(`${wadah}.${ident(attr.name)} = ${this.refAccess(pasangan.node)}.${ident(pasangan.kelas.naming.name)}`)
+    }
+  }
+
+  relateGeneralization(node, w, unrelate, rel) {
+    const superclass = this.resolveClass(rel.superclass)
+    const operands = [
+      { node: node.a, kelas: this.classOf(node.a) },
+      { node: node.b, kelas: this.classOf(node.b) },
+    ]
+    const sub = operands.find((o) => o.kelas && (rel.subclasses ?? []).includes(o.kelas.name))
+    const sup = operands.find((o) => o.kelas && o.kelas.name === rel.superclass)
+    if (!superclass || !superclass.naming || !sub || !sup) {
+      this.warn(`relasi generalization "${rel.id}" tidak dapat mencocokkan operand`, node.pos)
+      return
+    }
+    const refAttr = sub.kelas.attributes.find((a) => a.relId === rel.id)
+    if (!refAttr) {
+      this.warn(`relasi generalization "${rel.id}" tidak punya atribut referential pada subclass`, node.pos)
+      return
+    }
+    if (unrelate) {
+      w.line(`${this.refAccess(sub.node)}.${ident(refAttr.name)} = null`)
+    } else {
+      w.line(`${this.refAccess(sub.node)}.${ident(refAttr.name)} = ${this.refAccess(sup.node)}.${ident(superclass.naming.name)}`)
     }
   }
 
@@ -338,7 +402,7 @@ class Emitter {
       return
     }
     const tipe = this.operation && this.operation.returnType !== null
-      ? T.fromDataType(this.operation.returnType)
+      ? this.resolveDataType(this.operation.returnType)
       : T.UNKNOWN
     w.line(`return ${this.coerce(this.expr(node.value), tipe, node.value.ty)}`)
   }
@@ -363,6 +427,7 @@ class Emitter {
       case 'OpParam': return ident(node.name)
       case 'CurrentTime': return 'Instant.now()'
       case 'Duration': return durationText(node)
+      case 'EnumLit': return `${ident(node.enumName)}.${ident(node.value)}`
       case 'Unary': return this.unary(node)
       case 'Binary': return this.binary(node)
       case 'Test': return this.test(node)
@@ -394,6 +459,11 @@ class Emitter {
 
     if (node.op === '+' && (node.left.ty === 'string' || node.right.ty === 'string')) {
       return `(${kiri}.toString() + ${kanan}.toString())`
+    }
+
+    if (['+', '-', '*', '/', '%'].includes(node.op)) {
+      if (node.left.ty === 'integer' && node.right.ty === 'real') kiri = `${kiri}.toDouble()`
+      if (node.left.ty === 'real' && node.right.ty === 'integer') kanan = `${kanan}.toDouble()`
     }
 
     if (node.left.ty === 'datetime' && node.right.ty === 'duration') {
@@ -456,7 +526,14 @@ class Emitter {
     const param = typeof kunci === 'number'
       ? expected[kunci]
       : expected.find((p) => p.name === kunci)
-    return param ? T.fromDataType(param.type) : T.UNKNOWN
+    return param ? this.resolveDataType(param.type) : T.UNKNOWN
+  }
+
+  resolveDataType(dataType) {
+    if (typeof dataType === 'string' && (this.model?.enums ?? []).some((e) => e.name === dataType)) {
+      return T.enumType(dataType)
+    }
+    return T.fromDataType(dataType)
   }
 
   // ---------- util nama/tipe ----------
@@ -494,9 +571,9 @@ class Emitter {
     if (atribut.attributeType === 'referential_attribute') {
       const target = this.model.classes.find((k) => k.id === atribut.targetId)
       const naming = target ? target.naming : null
-      return naming ? T.fromDataType(naming.dataType) : T.UNKNOWN
+      return naming ? this.resolveDataType(naming.dataType) : T.UNKNOWN
     }
-    return T.fromDataType(atribut.dataType)
+    return this.resolveDataType(atribut.dataType)
   }
 
   classOf(name) {

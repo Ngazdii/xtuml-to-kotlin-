@@ -78,7 +78,8 @@ test('compile: vending_machine.json → ok, satu W002 (Payment), 12 AST', () => 
   assert.deepEqual(hasil.diagnostics.map((d) => `${d.code} ${d.where.class}`), ['W002 Payment'])
   assert.equal(Object.keys(hasil.asts).length, 12)
   assert.ok(hasil.asts['VendingMachine.state.CheckingStock'])
-  assert.equal(hasil.diagrams.classDiagram.boxes.length, hasil.model.classes.length)
+  // 3 external entity tanpa relasi tidak digambar di diagram class.
+  assert.equal(hasil.diagrams.classDiagram.boxes.length, hasil.model.classes.length - 3)
   assert.equal(hasil.diagrams.stateDiagrams.length, 1)
   assert.equal(hasil.diagrams.stateDiagrams[0].classKey, 'VendingMachine')
 })
@@ -88,7 +89,8 @@ test('compile: tema_kelompok.json → 0 error, 0 peringatan (G2), 20 AST', () =>
   assert.equal(hasil.ok, true)
   assert.deepEqual(hasil.diagnostics, [])
   assert.equal(Object.keys(hasil.asts).length, 20)
-  assert.equal(hasil.diagrams.classDiagram.boxes.length, hasil.model.classes.length)
+  // 2 external entity tanpa relasi tidak digambar di diagram class.
+  assert.equal(hasil.diagrams.classDiagram.boxes.length, hasil.model.classes.length - 2)
 })
 
 test('compile: O001 pada state membawa class/state dan baris:kolom', () => {

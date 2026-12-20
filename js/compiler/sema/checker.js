@@ -56,6 +56,8 @@ class Checker {
     this.classes = model.classes
     this.relationships = model.relationships
     this.bridgeShapes = bridgeShapes
+    this.enums = Array.isArray(model.enums) ? model.enums : []
+    this.enumNames = new Set(this.enums.map((e) => e.name))
   }
 
   run(kelas, konteks, statements) {
@@ -142,6 +144,7 @@ class Checker {
   // data_type JSON → tipe semantic; nama class di ref<>/set<> dinormalkan
   // lewat KL/nama (D11).
   tipeData(dataType) {
+    if (typeof dataType === 'string' && this.enumNames.has(dataType)) return T.enumType(dataType)
     const tipe = T.fromDataType(dataType)
     if (T.isRef(tipe)) {
       const hasil = this.resolveClass(T.refClass(tipe))
@@ -400,6 +403,52 @@ class Checker {
       return null
     }
 
+    if (rel.type === 'associative') {
+      if (rel.skipped || !rel.associativeClass) {
+        this.err('T004', `relasi "${rel.id}" tidak bisa dinavigasi`, hop.pos)
+        return null
+      }
+      const awalOk = kelasSekarang.name === rel.from || kelasSekarang.name === rel.to
+      const assocOk = berikut.name === rel.associativeClass
+      const dariAssoc = kelasSekarang.name === rel.associativeClass
+        && (berikut.name === rel.from || berikut.name === rel.to)
+      if (!((awalOk && assocOk) || dariAssoc)) {
+        this.err('T004', `relasi "${rel.id}" tidak menghubungkan "${kelasSekarang.name}" dengan "${berikut.name}"`, hop.pos)
+        return null
+      }
+      const peta = {
+        relation: rel.id,
+        direction: kelasSekarang.name === rel.from ? 'maju' : 'mundur',
+        from: kelasSekarang.name,
+        to: berikut.name,
+      }
+      hop.resolved = peta
+      this.hops.push({ ...peta, pos: hop.pos })
+      return berikut
+    }
+
+    if (rel.type === 'generalization') {
+      if (rel.skipped || !rel.superclass || !Array.isArray(rel.subclasses)) {
+        this.err('T004', `relasi "${rel.id}" tidak bisa dinavigasi`, hop.pos)
+        return null
+      }
+      const superOk = kelasSekarang.name === rel.superclass && rel.subclasses.includes(berikut.name)
+      const subOk = rel.subclasses.includes(kelasSekarang.name) && berikut.name === rel.superclass
+      if (!superOk && !subOk) {
+        this.err('T004', `relasi "${rel.id}" tidak menghubungkan "${kelasSekarang.name}" dengan "${berikut.name}"`, hop.pos)
+        return null
+      }
+      const peta = {
+        relation: rel.id,
+        direction: superOk ? 'maju' : 'mundur',
+        from: kelasSekarang.name,
+        to: berikut.name,
+      }
+      hop.resolved = peta
+      this.hops.push({ ...peta, pos: hop.pos })
+      return berikut
+    }
+
     if (rel.type !== 'binary' || rel.skipped || rel.holder === null) {
       this.err('T004', `relasi "${rel.id}" tidak punya pemegang sehingga tidak bisa dinavigasi`, hop.pos)
       return null
@@ -432,6 +481,59 @@ class Checker {
       this.err('T004', `relasi "${node.rel}" tidak ditemukan${withSuggestion(node.rel, this.relationships.map((r) => r.id))}`, node.pos)
       return
     }
+    if (rel.type === 'associative') {
+      if (rel.skipped || !rel.associativeClass) {
+        this.err('T004', `relasi "${rel.id}" tidak bisa di-${jenis}`, node.pos)
+        return
+      }
+      const a = this.resolveObj(node.a, node.pos)
+      const b = this.resolveObj(node.b, node.pos)
+      if (a.tipe === T.UNKNOWN || b.tipe === T.UNKNOWN) return
+      if (!T.isRef(a.tipe) || !T.isRef(b.tipe)) {
+        this.err('T011', `operand ${jenis} harus referensi instance`, node.pos)
+        return
+      }
+      const kelasA = T.refClass(a.tipe)
+      const kelasB = T.refClass(b.tipe)
+      const cocok = (kelasA === rel.from && kelasB === rel.to)
+        || (kelasA === rel.to && kelasB === rel.from)
+      if (!cocok) {
+        this.err('T011', `operand ${jenis} tidak cocok dengan relasi "${rel.id}" (${rel.from}, ${rel.to}); ditemukan (${kelasA}, ${kelasB})`, node.pos)
+      }
+      if (node.using === null || node.using === undefined) {
+        this.err('T011', `${jenis} relasi associative "${rel.id}" membutuhkan "using <variabel>" bertipe ${rel.associativeClass}`, node.pos)
+        return
+      }
+      const wadah = this.resolveObj(node.using, node.pos)
+      if (wadah.tipe === T.UNKNOWN) return
+      if (!T.isRef(wadah.tipe) || T.refClass(wadah.tipe) !== rel.associativeClass) {
+        this.err('T011', `variabel "using" untuk relasi "${rel.id}" harus bertipe ${rel.associativeClass}`, node.pos)
+      }
+      return
+    }
+
+    if (rel.type === 'generalization') {
+      if (rel.skipped || !rel.superclass || !Array.isArray(rel.subclasses)) {
+        this.err('T004', `relasi "${rel.id}" tidak bisa di-${jenis}`, node.pos)
+        return
+      }
+      const a = this.resolveObj(node.a, node.pos)
+      const b = this.resolveObj(node.b, node.pos)
+      if (a.tipe === T.UNKNOWN || b.tipe === T.UNKNOWN) return
+      if (!T.isRef(a.tipe) || !T.isRef(b.tipe)) {
+        this.err('T011', `operand ${jenis} harus referensi instance`, node.pos)
+        return
+      }
+      const kelasA = T.refClass(a.tipe)
+      const kelasB = T.refClass(b.tipe)
+      const cocok = (kelasA === rel.superclass && rel.subclasses.includes(kelasB))
+        || (kelasB === rel.superclass && rel.subclasses.includes(kelasA))
+      if (!cocok) {
+        this.err('T011', `operand ${jenis} tidak cocok dengan relasi "${rel.id}" (${rel.superclass}, ${rel.subclasses.join('/')}); ditemukan (${kelasA}, ${kelasB})`, node.pos)
+      }
+      return
+    }
+
     if (rel.type !== 'binary' || rel.skipped || rel.holder === null) {
       this.err('T004', `relasi "${rel.id}" tidak punya pemegang sehingga tidak bisa di-${jenis}`, node.pos)
       return
@@ -568,6 +670,7 @@ class Checker {
       case 'Bool': tipe = 'boolean'; break
       case 'CurrentTime': tipe = 'datetime'; break
       case 'Duration': tipe = 'duration'; break
+      case 'EnumLit': tipe = this.periksaEnumLit(node); break
       case 'Var': tipe = this.resolveObj(node.name, node.pos).tipe; break
       case 'Attr': tipe = this.periksaAttr(node); break
       case 'EvtParam': tipe = this.periksaEvtParam(node); break
@@ -581,6 +684,18 @@ class Checker {
 
     node.ty = tipe
     return tipe
+  }
+
+  periksaEnumLit(node) {
+    const enumDef = this.enums.find((e) => e.name === node.enumName)
+    if (!enumDef) {
+      this.err('T008', `enumerasi "${node.enumName}" tidak ditemukan`, node.pos)
+      return T.UNKNOWN
+    }
+    if (!enumDef.values.includes(node.value)) {
+      this.err('T008', `nilai "${node.value}" tidak ada pada enumerasi "${node.enumName}"`, node.pos)
+    }
+    return T.enumType(enumDef.name)
   }
 
   periksaAttr(node) {

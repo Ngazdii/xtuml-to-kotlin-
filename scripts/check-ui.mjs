@@ -154,17 +154,24 @@ async function jalankan() {
     await tungguUrl(`${BASE}/js/app.js`, 'modul app')
     await tunggu(400)
 
-    const contoh = await readFile(path.join(process.cwd(), 'examples', 'vending_machine.json'), 'utf8')
+    const contoh = await readFile(path.join(process.cwd(), 'tests', 'fixtures', 'vending_machine.json'), 'utf8')
     const hasil = await nilai(cdp, kodeEvaluasi(contoh))
     const dropdown = await nilai(cdp, `(async () => {
       const pilihan = document.getElementById('example-select');
-      pilihan.value = 'pos.json';
-      pilihan.dispatchEvent(new Event('change'));
-      await new Promise((r) => setTimeout(r, 350));
+      const values = pilihan ? [...pilihan.options].map((o) => o.value) : [];
+      if (pilihan && values.includes('sistem_cafe_v3.json')) {
+        pilihan.value = 'sistem_cafe_v3.json';
+        pilihan.dispatchEvent(new Event('change'));
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      const panel = document.getElementById('panel-class');
       return {
-        options: pilihan.options.length,
-        source: document.getElementById('source').value.slice(0, 60),
-        classBoxes: document.querySelectorAll('#panel-class [data-class]').length,
+        ada: Boolean(pilihan),
+        values,
+        source: document.getElementById('source').value.slice(0, 120),
+        classBoxes: panel.querySelectorAll('[data-class]').length,
+        classAssociative: panel.querySelectorAll('[data-associative="true"]').length,
+        dashedAssocPath: Boolean(panel.querySelector('[data-associative="true"] path')),
       };
     })()`)
     const { root } = await cdp.kirim('DOM.getDocument')
@@ -222,10 +229,10 @@ async function jalankan() {
       dragGaris: drag.sebelum.d !== drag.sesudah.d
         && String(drag.sesudah.d).startsWith('M') && !String(drag.sesudah.d).includes('NaN'),
       classJudul: hasil.classHeading === 'Class',
-      classBoxes: hasil.classBoxes === 8,
+      classBoxes: hasil.classBoxes === 5,
       classEdges: hasil.classEdges >= 4 && hasil.classPaths >= 4,
       classSvg: hasil.classSvg === 1,
-      classMeta: hasil.classMeta === 8,
+      classMeta: hasil.classMeta === 5,
       classTanpaState: !hasil.classSections.includes('State')
         && hasil.classSections.includes('Atribut') && hasil.classSections.includes('Operasi'),
       classAkhiran: hasil.classNamingSuffix && hasil.classReferentialSuffix,
@@ -236,8 +243,13 @@ async function jalankan() {
       stateEdges: hasil.stateEdges >= 10,
       stateLabels: hasil.stateLabels >= 9,
       stateZoom: hasil.zoomButtons === 3,
-      dropdownBerisi: dropdown.options === 4 && dropdown.classBoxes === 9,
-      uploadBerhasil: unggahan.classBoxes === 7,
+      pilihanContoh: dropdown.ada
+        && JSON.stringify(dropdown.values) === JSON.stringify(['', 'sistem_cafe_v3.json'])
+        && dropdown.source.includes('cafe_order_management')
+        && dropdown.classBoxes === 7
+        && dropdown.classAssociative >= 1
+        && dropdown.dashedAssocPath,
+      uploadBerhasil: unggahan.classBoxes === 5,
       xssTanpaElemen: aman.img === 0 && aman.onerror === 0,
       xssTertulisSebagaiTeks: aman.payloadTertulis && hasilXss.classBoxes === 1,
       jsonRusakMerah: hasilRusak.statusClass.includes('error')

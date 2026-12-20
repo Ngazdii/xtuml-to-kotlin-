@@ -8,8 +8,9 @@ import { withSuggestion } from './suggest.js'
 import { parseParam, parseSignature } from './signature.js'
 
 const TIPE_ATRIBUT = ['naming_attribute', 'descriptive_attribute', 'referential_attribute']
-const TIPE_DATA = ['id', 'string', 'integer', 'real', 'boolean', 'datetime', 'string[]', 'integer[]']
+const TIPE_DATA = ['id', 'string', 'integer', 'real', 'boolean', 'datetime', 'string[]', 'integer[]', 'unique_id', 'timestamp']
 const MULTIPLISITAS = ['1', '0_1', '1_star', '0_star', 'star']
+const TIPE_RELASI_DIDUKUNG = ['binary', 'associative', 'generalization']
 const NAMA_DICADANGKAN = ['Engine', 'XtActive', 'currentState', 'instances', 'delete', 'dispatch', 'xtDispatch']
 const KEYWORD_KERAS = new Set([
   'as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in',
@@ -27,17 +28,25 @@ export function validate(raw) {
   if (!validasiStruktur(raw, d)) return { diagnostics: d, structureOk: false }
 
   const kelas = raw.model.filter((c) => c.type === 'class')
-  const relasi = raw.relationships.filter((r) => r.type === 'binary')
+  const relasi = raw.relationships.filter((r) => TIPE_RELASI_DIDUKUNG.includes(r.type))
+  const enums = Array.isArray(raw.enums) ? raw.enums : []
+  const enumNames = new Set(enums.filter((e) => isObject(e) && typeof e.enum_name === 'string').map((e) => e.enum_name))
+  const enumMap = new Map()
+  for (const e of enums) {
+    if (isObject(e) && typeof e.enum_name === 'string' && Array.isArray(e.values)) {
+      enumMap.set(e.enum_name, new Set(e.values.filter((v) => typeof v === 'string')))
+    }
+  }
   const indeks = buatIndeks(kelas)
 
   cekV003(raw, d)
-  cekV004(kelas, raw.events, indeks, d)
+  cekV004(kelas, raw.events, indeks, enumNames, d)
   cekV005(kelas, raw.relationships, indeks, d)
-  cekV006(kelas, relasi, indeks, d)
+  cekV006(kelas, raw.relationships, indeks, d)
   cekV007(kelas, raw.events, indeks, d)
   cekV008(kelas, raw.events, d)
   cekV009(kelas, d)
-  cekV010(raw, relasi, indeks, d)
+  cekV010(raw, raw.relationships, indeks, enumMap, d)
   cekV011(raw, d)
   cekW004(raw, indeks, d)
   cekW005(raw, d)
@@ -71,12 +80,14 @@ function validasiStruktur(raw, d) {
   ok = cekArray(raw, 'model', '', d) && ok
   ok = cekArray(raw, 'relationships', '', d) && ok
   ok = cekArray(raw, 'events', '', d) && ok
+  if ('enums' in raw) ok = cekArray(raw, 'enums', '', d) && ok
   if ('demo' in raw) ok = cekArray(raw, 'demo', '', d) && ok
   if (!ok) return false
 
   ok = raw.model.map((c, i) => validasiClass(c, i, d)).every(Boolean) && ok
   ok = raw.relationships.map((r, i) => validasiRelasi(r, i, d)).every(Boolean) && ok
   ok = raw.events.map((e, i) => validasiEvent(e, i, d)).every(Boolean) && ok
+  if (Array.isArray(raw.enums)) ok = raw.enums.map((e, i) => validasiEnum(e, i, d)).every(Boolean) && ok
   if ('demo' in raw) ok = raw.demo.map((o, i) => validasiDemoOp(o, i, d)).every(Boolean) && ok
   return ok
 }
@@ -93,9 +104,22 @@ function validasiClass(c, i, d) {
   ok = cekTeks(c, 'KL', path, d) && ok
   ok = cekArray(c, 'attributes', path, d) && ok
   ok = cekArray(c, 'operations', path, d) && ok
+  if (!('states' in c)) c.states = []
   ok = cekArray(c, 'states', path, d) && ok
   if ('is_external' in c && typeof c.is_external !== 'boolean') {
     d.push(V('V002', 'field "is_external" wajib boolean', { path: `${path}.is_external` }))
+    ok = false
+  }
+  if ('is_associative' in c && typeof c.is_associative !== 'boolean') {
+    d.push(V('V002', 'field "is_associative" wajib boolean', { path: `${path}.is_associative` }))
+    ok = false
+  }
+  if ('associative_rel' in c && typeof c.associative_rel !== 'string') {
+    d.push(V('V002', 'field "associative_rel" wajib string', { path: `${path}.associative_rel` }))
+    ok = false
+  }
+  if ('initial_state' in c && typeof c.initial_state !== 'string') {
+    d.push(V('V002', 'field "initial_state" wajib string', { path: `${path}.initial_state` }))
     ok = false
   }
   if (!ok) return false
@@ -159,6 +183,13 @@ function validasiState(s, path, d) {
     d.push(V('V002', 'field "next_state" wajib string', { path: `${path}.next_state` }))
     ok = false
   }
+  for (const key of ['ignored_events', 'cant_happen_events']) {
+    if (!(key in s)) continue
+    if (!Array.isArray(s[key]) || s[key].some((nama) => typeof nama !== 'string')) {
+      d.push(V('V002', `field "${key}" wajib array string`, { path: `${path}.${key}` }))
+      ok = false
+    }
+  }
   if (!ok) return false
   ok = s.state_event.map((e, j) => validasiStateEvent(e, `${path}.state_event[${j}]`, d)).every(Boolean) && ok
   return ok
@@ -182,14 +213,47 @@ function validasiRelasi(r, i, d) {
   const path = `relationships[${i}]`
   if (!isObject(r)) return gagalObjek(d, path, 'relasi')
   if (typeof r.type !== 'string') return gagal(d, `${path}.type`, 'string')
-  if (r.type !== 'binary') return true // W004 (relasi tipe lain dilewati)
+  if (!TIPE_RELASI_DIDUKUNG.includes(r.type)) return true // W004 (relasi tipe lain dilewati)
 
   let ok = true
-  for (const key of ['rel_id', 'from_class', 'from_class_role', 'from_class_multiplicity', 'to_class', 'to_class_role', 'to_class_multiplicity']) {
-    ok = cekTeks(r, key, path, d) && ok
+  if (r.type === 'binary') {
+    for (const key of ['rel_id', 'from_class', 'from_class_role', 'from_class_multiplicity', 'to_class', 'to_class_role', 'to_class_multiplicity']) {
+      ok = cekTeks(r, key, path, d) && ok
+    }
+  } else if (r.type === 'associative') {
+    ok = cekTeks(r, 'rel_id', path, d) && ok
+    for (const key of ['from_class', 'to_class', 'associative_class']) {
+      ok = cekTeks(r, key, path, d) && ok
+    }
+    for (const key of ['from_class_role', 'to_class_role', 'from_class_multiplicity', 'to_class_multiplicity']) {
+      if (key in r) ok = cekTeks(r, key, path, d) && ok
+    }
+  } else if (r.type === 'generalization') {
+    ok = cekTeks(r, 'rel_id', path, d) && ok
+    ok = cekTeks(r, 'superclass', path, d) && ok
+    if (!Array.isArray(r.subclasses) || r.subclasses.some((id) => typeof id !== 'string')) {
+      d.push(V('V002', 'field "subclasses" wajib array string', { path: `${path}.subclasses` }))
+      ok = false
+    }
+    for (const key of ['superclass_role', 'subclass_role']) {
+      if (key in r) ok = cekTeks(r, key, path, d) && ok
+    }
   }
-  if (typeof r.is_referential !== 'boolean') {
+  if ('is_referential' in r && typeof r.is_referential !== 'boolean') {
     d.push(V('V002', 'field "is_referential" wajib boolean', { path: `${path}.is_referential` }))
+    ok = false
+  }
+  return ok
+}
+
+function validasiEnum(e, i, d) {
+  const path = `enums[${i}]`
+  if (!isObject(e)) return gagalObjek(d, path, 'enum')
+  let ok = true
+  ok = cekTeks(e, 'enum_id', path, d) && ok
+  ok = cekTeks(e, 'enum_name', path, d) && ok
+  if (!Array.isArray(e.values) || e.values.length === 0 || e.values.some((v) => typeof v !== 'string' || v.trim() === '')) {
+    d.push(V('V002', 'field "values" wajib array string tidak kosong', { path: `${path}.values` }))
     ok = false
   }
   return ok
@@ -304,7 +368,18 @@ function cekV003(raw, d) {
   raw.events.forEach((e, i) => cekDuplikat(d, idEvent, e.event_id, 'event_id', `events[${i}].event_id`))
   const idRelasi = new Map()
   raw.relationships.forEach((r, i) => {
-    if (isObject(r) && r.type === 'binary') cekDuplikat(d, idRelasi, r.rel_id, 'rel_id', `relationships[${i}].rel_id`)
+    if (isObject(r) && TIPE_RELASI_DIDUKUNG.includes(r.type)) {
+      cekDuplikat(d, idRelasi, r.rel_id, 'rel_id', `relationships[${i}].rel_id`)
+    }
+  })
+  const namaEnum = new Map()
+  ;(Array.isArray(raw.enums) ? raw.enums : []).forEach((e, i) => {
+    if (!isObject(e) || typeof e.enum_name !== 'string') return
+    cekDuplikat(d, namaEnum, e.enum_name.toLowerCase(), 'enum_name', `enums[${i}].enum_name`)
+    const nilai = new Map()
+    ;(Array.isArray(e.values) ? e.values : []).forEach((v, j) => {
+      if (typeof v === 'string') cekDuplikat(d, nilai, v, 'nilai enum', `enums[${i}].values[${j}]`)
+    })
   })
 }
 
@@ -322,28 +397,29 @@ function cekNamaDicadangkan(d, nama, path) {
   }
 }
 
-function cekV004(kelas, events, indeks, d) {
+function cekV004(kelas, events, indeks, enumNames, d) {
   const namaKelas = namaSemuaKelas(indeks)
   for (const k of kelas) {
     k.attributes.forEach((a, j) => {
-      cekTipeData(d, a.data_type, `${k.class_name}.attributes[${j}].data_type`, indeks, namaKelas)
+      cekTipeData(d, a.data_type, `${k.class_name}.attributes[${j}].data_type`, indeks, namaKelas, enumNames)
     })
     for (const o of k.operations) {
       const sig = typeof o === 'string' ? parseSignature(o) : parseSignature(o.signature)
       if (sig === null) continue
-      for (const p of sig.params) cekTipeData(d, p.type, `${k.class_name}.operations.${sig.name}.${p.name}`, indeks, namaKelas)
+      for (const p of sig.params) cekTipeData(d, p.type, `${k.class_name}.operations.${sig.name}.${p.name}`, indeks, namaKelas, enumNames)
+      if (sig.returnType !== null) cekTipeData(d, sig.returnType, `${k.class_name}.operations.${sig.name}.return`, indeks, namaKelas, enumNames)
     }
   }
   events.forEach((e, i) => {
     e.parameters.forEach((p, j) => {
       const parsed = parseParam(p)
-      if (parsed !== null) cekTipeData(d, parsed.type, `events[${i}].parameters[${j}]`, indeks, namaKelas)
+      if (parsed !== null) cekTipeData(d, parsed.type, `events[${i}].parameters[${j}]`, indeks, namaKelas, enumNames)
     })
   })
 }
 
-function cekTipeData(d, tipe, path, indeks, namaKelas) {
-  if (TIPE_DATA.includes(tipe)) return
+function cekTipeData(d, tipe, path, indeks, namaKelas, enumNames = new Set()) {
+  if (TIPE_DATA.includes(tipe) || enumNames.has(tipe)) return
   const cocok = /^inst_ref<(.+)>$/.exec(tipe)
   if (cocok === null) {
     d.push(V('V004', `data_type "${tipe}" tidak dikenal${withSuggestion(tipe, TIPE_DATA)}`, { path }))
@@ -381,10 +457,45 @@ function cekV005(kelas, semuaRelasi, indeks, d) {
 function cekV006(kelas, relasi, indeks, d) {
   relasi.forEach((r, i) => {
     const path = `relationships[${i}]`
+    if (r.type === 'generalization') {
+      const superclass = indeks.byId.get(r.superclass)
+      if (!superclass) {
+        d.push(V('V006', `superclass "${r.superclass}" tidak ada`, { path: `${path}.superclass` }))
+      }
+      for (const id of Array.isArray(r.subclasses) ? r.subclasses : []) {
+        if (!indeks.byId.get(id)) {
+          d.push(V('V006', `subclass "${id}" tidak ada`, { path: `${path}.subclasses` }))
+        }
+      }
+      return
+    }
+
     const dari = indeks.byId.get(r.from_class)
     const ke = indeks.byId.get(r.to_class)
     if (!dari) d.push(V('V006', `from_class "${r.from_class}" tidak ada`, { path: `${path}.from_class` }))
     if (!ke) d.push(V('V006', `to_class "${r.to_class}" tidak ada`, { path: `${path}.to_class` }))
+    if (r.type === 'associative') {
+      const asosiatif = indeks.byId.get(r.associative_class)
+      if (!asosiatif) {
+        d.push(V('V006', `associative_class "${r.associative_class}" tidak ada`, { path: `${path}.associative_class` }))
+      }
+      if (r.from_class_multiplicity !== undefined && !MULTIPLISITAS.includes(r.from_class_multiplicity)) {
+        d.push(V('V006', `multiplisitas "${r.from_class_multiplicity}" tidak dikenal (harus ${MULTIPLISITAS.join(', ')})`, { path: `${path}.from_class_multiplicity` }))
+      }
+      if (r.to_class_multiplicity !== undefined && !MULTIPLISITAS.includes(r.to_class_multiplicity)) {
+        d.push(V('V006', `multiplisitas "${r.to_class_multiplicity}" tidak dikenal (harus ${MULTIPLISITAS.join(', ')})`, { path: `${path}.to_class_multiplicity` }))
+      }
+      if (!dari || !ke || !asosiatif) return
+      if (jenisKelas(dari) === 'external' || jenisKelas(ke) === 'external' || jenisKelas(asosiatif) === 'external') return
+      const refs = asosiatif.attributes.filter((a) =>
+        a.attribute_type === 'referential_attribute' && a.relationship_id === r.rel_id)
+      const menunjuk = (id) => refs.some((a) => a.related_class_id === id)
+      if (!menunjuk(dari.class_id) || !menunjuk(ke.class_id)) {
+        d.push(V('V006', `class associative "${asosiatif.class_name}" harus punya atribut referential ke kedua ujung relasi "${r.rel_id}"`, { path }))
+      }
+      return
+    }
+
     if (!MULTIPLISITAS.includes(r.from_class_multiplicity)) {
       d.push(V('V006', `multiplisitas "${r.from_class_multiplicity}" tidak dikenal (harus ${MULTIPLISITAS.join(', ')})`, { path: `${path}.from_class_multiplicity` }))
     }
@@ -438,6 +549,9 @@ function cekV008(kelas, events, d) {
     const namaState = new Set(k.states.map((s) => s.state_name))
     const daftarState = [...namaState]
     const namaEvent = events.filter((e) => e.class_id === k.class_id).map((e) => e.event_name)
+    if (typeof k.initial_state === 'string' && !namaState.has(k.initial_state)) {
+      d.push(V('V008', `initial_state "${k.initial_state}" tidak ada di class "${k.class_name}"${withSuggestion(k.initial_state, daftarState)}`, { path: `${k.class_name}.initial_state` }))
+    }
 
     const terlihat = new Set()
     k.states.forEach((s, i) => {
@@ -462,6 +576,14 @@ function cekV008(kelas, events, d) {
           d.push(V('V008', `tujuan "${to}" bukan state di class "${k.class_name}"${withSuggestion(to, daftarState)}`, { path: `${path}.state_event[${j}]` }))
         }
       })
+      for (const key of ['ignored_events', 'cant_happen_events']) {
+        const daftar = Array.isArray(s[key]) ? s[key] : []
+        daftar.forEach((nama, j) => {
+          if (typeof nama === 'string' && !namaEvent.includes(nama)) {
+            d.push(V('V008', `event "${nama}" tidak terdefinisi untuk class "${k.class_name}"${withSuggestion(nama, namaEvent)}`, { path: `${path}.${key}[${j}]` }))
+          }
+        })
+      }
     })
   }
 }
@@ -488,23 +610,24 @@ function cekV009(kelas, d) {
 
 // ---------- demo (V010) ----------
 
-function cekV010(raw, relasi, indeks, d) {
+function cekV010(raw, relasi, indeks, enumMap, d) {
   if (!Array.isArray(raw.demo)) return
   const vars = new Map()
   raw.demo.forEach((op, i) => {
     const path = `demo[${i}]`
-    if (op.op === 'create') cekDemoCreate(op, path, indeks, vars, d)
+    if (op.op === 'create') cekDemoCreate(op, path, indeks, vars, enumMap, d)
     else if (op.op === 'relate') cekDemoRelate(op, path, relasi, vars, d)
-    else if (op.op === 'send') cekDemoSend(op, path, vars, raw.events, indeks, d)
+    else if (op.op === 'send') cekDemoSend(op, path, vars, raw.events, indeks, enumMap, d)
+    else if (op.op === 'invoke') cekDemoInvoke(op, path, vars, indeks, enumMap, d)
     else if (op.op === 'note') {
       if (typeof op.text !== 'string') d.push(V('V010', 'demo "note" wajib punya field "text" string', { path }))
     } else if (op.op !== 'run') {
-      d.push(V('V010', `operasi demo "${op.op}" tidak dikenal (harus create/relate/send/note/run)`, { path: `${path}.op` }))
+      d.push(V('V010', `operasi demo "${op.op}" tidak dikenal (harus create/relate/send/invoke/note/run)`, { path: `${path}.op` }))
     }
   })
 }
 
-function cekDemoCreate(op, path, indeks, vars, d) {
+function cekDemoCreate(op, path, indeks, vars, enumMap, d) {
   const k = cariKelas(indeks, op.class)
   if (!k) {
     d.push(V('V010', `demo membuat class "${op.class}" yang tidak ada${withSuggestion(String(op.class ?? ''), namaSemuaKelas(indeks))}`, { path: `${path}.class` }))
@@ -526,7 +649,7 @@ function cekDemoCreate(op, path, indeks, vars, d) {
         const attr = k.attributes.find((a) => a.attribute_name === nama)
         if (!attr) {
           d.push(V('V010', `atribut "${nama}" tidak ada pada ${k.class_name}${withSuggestion(nama, k.attributes.map((a) => a.attribute_name))}`, { path: `${path}.set.${nama}` }))
-        } else if (!nilaiCocok(nilai, attr.data_type, indeks)) {
+        } else if (!nilaiCocok(nilai, attr.data_type, indeks, enumMap)) {
           d.push(V('V010', `nilai atribut "${nama}" tidak cocok dengan tipe ${attr.data_type}`, { path: `${path}.set.${nama}` }))
         }
       }
@@ -547,8 +670,18 @@ function cekDemoRelate(op, path, relasi, vars, d) {
     d.push(V('V010', `relasi "${op.rel}" tidak ada${withSuggestion(String(op.rel ?? ''), relasi.map((r) => r.rel_id))}`, { path: `${path}.rel` }))
     return
   }
-  const pasangan = (rel.from_class === a.class_id && rel.to_class === b.class_id)
-    || (rel.from_class === b.class_id && rel.to_class === a.class_id)
+  let pasangan
+  if (rel.type === 'generalization') {
+    const subs = Array.isArray(rel.subclasses) ? rel.subclasses : []
+    pasangan = (rel.superclass === a.class_id && subs.includes(b.class_id))
+      || (rel.superclass === b.class_id && subs.includes(a.class_id))
+  } else if (rel.type === 'associative') {
+    pasangan = (rel.from_class === a.class_id && rel.to_class === b.class_id)
+      || (rel.from_class === b.class_id && rel.to_class === a.class_id)
+  } else {
+    pasangan = (rel.from_class === a.class_id && rel.to_class === b.class_id)
+      || (rel.from_class === b.class_id && rel.to_class === a.class_id)
+  }
   if (!pasangan) {
     d.push(V('V010', `relasi "${op.rel}" tidak menghubungkan ${a.class_name} dengan ${b.class_name}`, { path: `${path}.rel` }))
     return
@@ -556,12 +689,12 @@ function cekDemoRelate(op, path, relasi, vars, d) {
   const pemegang = [a, b].some((k) =>
     k.attributes.some((x) => x.attribute_type === 'referential_attribute' && x.relationship_id === op.rel))
   const eksternal = jenisKelas(a) === 'external' || jenisKelas(b) === 'external'
-  if (!eksternal && !pemegang) {
+  if (!eksternal && !pemegang && rel.type !== 'associative') {
     d.push(V('V010', `relasi "${op.rel}" tidak punya pemegang; "relate" tidak bisa mengisi atribut referential`, { path: `${path}.rel` }))
   }
 }
 
-function cekDemoSend(op, path, vars, events, indeks, d) {
+function cekDemoSend(op, path, vars, events, indeks, enumMap, d) {
   const target = vars.get(op.target)
   if (!target) {
     d.push(V('V010', `variabel demo "${op.target}" belum dibuat`, { path: `${path}.target` }))
@@ -579,30 +712,101 @@ function cekDemoSend(op, path, vars, events, indeks, d) {
     return
   }
   const params = ev.parameters.map(parseParam).filter(Boolean)
+  cekArgDemo(args, params, `event "${ev.event_name}"`, path, indeks, enumMap, d, null)
+}
+
+function cekArgDemo(args, params, label, path, indeks, enumMap, d, vars) {
   const namaParam = params.map((p) => p.name)
   for (const nama of Object.keys(args)) {
     if (!namaParam.includes(nama)) {
-      d.push(V('V010', `argumen "${nama}" tidak dikenal oleh event "${ev.event_name}"${withSuggestion(nama, namaParam)}`, { path: `${path}.args.${nama}` }))
+      d.push(V('V010', `argumen "${nama}" tidak dikenal oleh ${label}${withSuggestion(nama, namaParam)}`, { path: `${path}.args.${nama}` }))
     }
   }
   for (const p of params) {
     if (!(p.name in args)) {
-      d.push(V('V010', `argumen "${p.name}" wajib diisi untuk event "${ev.event_name}"`, { path: `${path}.args` }))
-    } else if (!nilaiCocok(args[p.name], p.type, indeks)) {
+      d.push(V('V010', `argumen "${p.name}" wajib diisi untuk ${label}`, { path: `${path}.args` }))
+      continue
+    }
+    const nilai = args[p.name]
+    if (isObject(nilai) && typeof nilai.ref === 'string') {
+      const hasil = periksaArgRef(nilai.ref, p.type, vars, indeks)
+      if (!hasil.ok) {
+        d.push(V('V010', `argumen "${p.name}" tidak cocok dengan tipe ${p.type}: ${hasil.pesan}`, { path: `${path}.args.${p.name}` }))
+      }
+    } else if (!nilaiCocok(nilai, p.type, indeks, enumMap)) {
       d.push(V('V010', `nilai argumen "${p.name}" tidak cocok dengan tipe ${p.type}`, { path: `${path}.args.${p.name}` }))
     }
   }
 }
 
-function nilaiCocok(nilai, tipe, indeks) {
-  if (tipe === 'id') return typeof nilai === 'string' || typeof nilai === 'number'
+function tipeSetara(a, b) {
+  const alias = (t) => (t === 'id' ? 'unique_id' : t === 'datetime' ? 'timestamp' : t)
+  return a === b || alias(a) === alias(b)
+}
+
+function periksaArgRef(ref, tipeParam, vars, indeks) {
+  const cocok = /^([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(ref)
+  if (cocok === null) return { ok: false, pesan: 'bentuk referensi harus variabel.atribut' }
+  if (vars === null) return { ok: false, pesan: 'referensi hanya didukung pada operasi demo "invoke"' }
+  const kelas = vars.get(cocok[1])
+  if (!kelas) return { ok: false, pesan: `variabel demo "${cocok[1]}" belum dibuat` }
+  const attr = kelas.attributes.find((a) => a.attribute_name === cocok[2])
+  if (!attr) return { ok: false, pesan: `atribut "${cocok[2]}" tidak ada pada ${kelas.class_name}` }
+  if (!tipeSetara(attr.data_type, tipeParam)) {
+    return { ok: false, pesan: `atribut bertipe ${attr.data_type}` }
+  }
+  if (attr.attribute_type === 'referential_attribute') {
+    const target = indeks.byId.get(attr.related_class_id)
+    const naming = target?.attributes.find((a) => a.attribute_type === 'naming_attribute')
+    if (naming && !tipeSetara(naming.data_type, tipeParam)) {
+      return { ok: false, pesan: `atribut referential bertipe ${naming.data_type}` }
+    }
+  }
+  return { ok: true }
+}
+
+function cekDemoInvoke(op, path, vars, indeks, enumMap, d) {
+  const target = vars.get(op.target)
+  if (!target) {
+    d.push(V('V010', `variabel demo "${op.target}" belum dibuat`, { path: `${path}.target` }))
+    return
+  }
+  if (typeof op.operation !== 'string') {
+    d.push(V('V010', 'field "operation" wajib string', { path: `${path}.operation` }))
+    return
+  }
+  const sigs = target.operations.map((o) => {
+    const sig = typeof o === 'string' ? parseSignature(o) : parseSignature(o.signature)
+    return sig ? { ...sig, sumber: o } : null
+  }).filter(Boolean)
+  const sig = sigs.find((s) => s.name === op.operation)
+  if (!sig) {
+    d.push(V('V010', `operasi "${op.operation}" tidak ada pada ${target.class_name}${withSuggestion(op.operation, sigs.map((s) => s.name))}`, { path: `${path}.operation` }))
+    return
+  }
+  const args = op.args ?? {}
+  if (!isObject(args)) {
+    d.push(V('V010', 'field "args" wajib objek', { path: `${path}.args` }))
+    return
+  }
+  cekArgDemo(args, sig.params, `operasi "${sig.name}"`, path, indeks, enumMap, d, vars)
+}
+
+function nilaiCocok(nilai, tipe, indeks, enumMap = new Map()) {
+  if (tipe === 'id' || tipe === 'unique_id') return typeof nilai === 'string' || typeof nilai === 'number'
   if (tipe === 'string') return typeof nilai === 'string'
   if (tipe === 'integer') return Number.isInteger(nilai)
   if (tipe === 'real') return typeof nilai === 'number'
   if (tipe === 'boolean') return typeof nilai === 'boolean'
-  if (tipe === 'datetime') return typeof nilai === 'string'
+  if (tipe === 'datetime' || tipe === 'timestamp') return typeof nilai === 'string'
   if (tipe === 'string[]') return Array.isArray(nilai) && nilai.every((v) => typeof v === 'string')
   if (tipe === 'integer[]') return Array.isArray(nilai) && nilai.every((v) => Number.isInteger(v))
+  if (enumMap.has(tipe)) {
+    if (typeof nilai !== 'string') return false
+    const bagian = nilai.split('::')
+    if (bagian.length !== 2) return false
+    return bagian[0] === tipe && enumMap.get(tipe).has(bagian[1])
+  }
   const cocok = /^inst_ref<(.+)>$/.exec(tipe)
   if (cocok !== null) return typeof nilai === 'string' && cariKelas(indeks, cocok[1]) !== null
   return false
@@ -626,13 +830,25 @@ function cekW004(raw, indeks, d) {
   })
   raw.relationships.forEach((r, i) => {
     if (!isObject(r)) return
-    if (r.type !== 'binary') {
+    if (!TIPE_RELASI_DIDUKUNG.includes(r.type)) {
       d.push(W('W004', `relasi "${r.rel_id}" bertipe "${r.type}"; dilewati (hanya "binary" yang didukung)`, { path: `relationships[${i}]` }))
+      return
+    }
+    if (r.type === 'generalization') {
+      const superclass = indeks.byId.get(r.superclass)
+      const subs = (Array.isArray(r.subclasses) ? r.subclasses : []).map((id) => indeks.byId.get(id))
+      if (superclass && jenisKelas(superclass) === 'external') {
+        d.push(W('W004', `relasi "${r.rel_id}" menyentuh external class; tidak dinavigasi`, { path: `relationships[${i}]` }))
+      } else if (subs.some((k) => k && jenisKelas(k) === 'external')) {
+        d.push(W('W004', `relasi "${r.rel_id}" menyentuh external class; tidak dinavigasi`, { path: `relationships[${i}]` }))
+      }
       return
     }
     const dari = indeks.byId.get(r.from_class)
     const ke = indeks.byId.get(r.to_class)
-    if (dari && ke && (jenisKelas(dari) === 'external' || jenisKelas(ke) === 'external')) {
+    const asosiatif = r.type === 'associative' ? indeks.byId.get(r.associative_class) : null
+    if ((dari && jenisKelas(dari) === 'external') || (ke && jenisKelas(ke) === 'external')
+      || (asosiatif && jenisKelas(asosiatif) === 'external')) {
       d.push(W('W004', `relasi "${r.rel_id}" menyentuh external class; tidak dinavigasi`, { path: `relationships[${i}]` }))
     }
   })

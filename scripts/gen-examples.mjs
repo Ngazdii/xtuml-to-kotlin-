@@ -12,7 +12,7 @@ const DIR_OUT = path.join(AKAR, 'out')
 mkdirSync(DIR_OUT, { recursive: true })
 
 const berkas = readdirSync(DIR_CONTOH)
-  .filter((nama) => nama.endsWith('.json'))
+  .filter((nama) => nama.endsWith('.json') && nama !== 'index.json')
   .sort()
 
 if (berkas.length === 0) {

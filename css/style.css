@@ -277,6 +277,7 @@ body {
 .svg-diagram text { font-family: system-ui, sans-serif; font-size: 11px; fill: var(--teks); }
 .svg-diagram .box-active { fill: var(--box-active); stroke: var(--aksen); }
 .svg-diagram .box-passive { fill: var(--box-passive); stroke: var(--edge); }
+.svg-diagram .box-associative { stroke-dasharray: 6 3; }
 .svg-diagram .box-external { fill: var(--box-external); stroke: #8b3fb0; stroke-dasharray: 6 3; }
 .svg-diagram .box-state { fill: var(--permukaan); stroke: var(--aksen); }
 .svg-diagram .divider { stroke: var(--garis); stroke-width: 1; }

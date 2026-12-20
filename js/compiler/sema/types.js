@@ -59,8 +59,22 @@ export function fromDataType(dataType) {
   if (dataType.startsWith('inst_ref<') && dataType.endsWith('>')) {
     return ref(dataType.slice('inst_ref<'.length, -1))
   }
+  if (dataType === 'unique_id') return 'id'
+  if (dataType === 'timestamp') return 'datetime'
   const dikenal = new Set(['id', 'string', 'integer', 'real', 'boolean', 'datetime', 'string[]'])
   return dikenal.has(dataType) ? dataType : UNKNOWN
+}
+
+export function enumType(nama) {
+  return `enum:${nama}`
+}
+
+export function isEnum(tipe) {
+  return typeof tipe === 'string' && tipe.startsWith('enum:')
+}
+
+export function enumName(tipe) {
+  return isEnum(tipe) ? tipe.slice(5) : null
 }
 
 // Kompatibilitas assignment: nilai `source` boleh dimasukkan ke `target`.
@@ -139,6 +153,7 @@ function gabungNumerik(a, b) {
 export function kotlinType(tipe) {
   if (isRef(tipe)) return `${refClass(tipe)}?`
   if (isSet(tipe)) return `MutableList<${setClass(tipe)}>`
+  if (isEnum(tipe)) return enumName(tipe)
   const peta = {
     integer: 'Int',
     real: 'Double',

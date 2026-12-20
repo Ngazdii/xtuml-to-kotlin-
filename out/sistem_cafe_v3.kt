@@ -35,32 +35,47 @@ object KitchenPrinter {
 }
 
 object PaymentGateway {
-    fun requestPayment(orderId: UUID, amount: Int) {
-        println("[PaymentGateway.requestPayment]" + " " + listOf(orderId, amount).joinToString(" "))
+    fun requestPayment(orderId: UUID, amount: Double, method: PaymentMethod) {
+        println("[PaymentGateway.requestPayment]" + " " + listOf(orderId, amount, method).joinToString(" "))
     }
 }
 
-object Notify {
-    fun scheduleCleaning(arg0: Any?): Any? {
-        println("[Notify.scheduleCleaning]" + " " + listOf(arg0).joinToString(" "))
-        return null
+object Logger {
+    fun LogInfo(message: String) {
+        println("[Logger.LogInfo]" + " " + listOf(message).joinToString(" "))
     }
-    fun callWaiter(arg0: Any?, arg1: Any?): Any? {
-        println("[Notify.callWaiter]" + " " + listOf(arg0, arg1).joinToString(" "))
-        return null
+    fun LogFailure(message: String) {
+        println("[Logger.LogFailure]" + " " + listOf(message).joinToString(" "))
     }
 }
 
-object LOG {
-    fun log_info(arg0: Any?): Any? {
-        println("[LOG.log_info]" + " " + listOf(arg0).joinToString(" "))
-        return null
-    }
-    fun log_error(arg0: Any?): Any? {
-        println("[LOG.log_error]" + " " + listOf(arg0).joinToString(" "))
-        return null
+object Time {
+    fun current_clock(): Instant {
+        println("[Time.current_clock]")
+        return Instant.EPOCH
     }
 }
+
+object Notifier {
+    fun scheduleCleaning(tableNumber: Int) {
+        println("[Notifier.scheduleCleaning]" + " " + listOf(tableNumber).joinToString(" "))
+    }
+    fun callWaiter(tableNumber: Int, message: String) {
+        println("[Notifier.callWaiter]" + " " + listOf(tableNumber, message).joinToString(" "))
+    }
+}
+
+enum class TableStatus { Free, Occupied, Cleaning }
+
+enum class OrderStatus { Draft, Submitted, InKitchen, Ready, Served, Paying, Paid, Cancelled }
+
+enum class TicketStatus { Queued, Preparing, Ready, Completed, Voided }
+
+enum class BeverageCategory { Coffee, NonCoffee }
+
+enum class PaymentMethod { Cash, Qris, Card }
+
+enum class FoodCategory { Snack, Dessert }
 
 sealed class TableEvent {
     class Occupy : TableEvent()
@@ -73,7 +88,7 @@ class Table : XtActive {
     var tableId: UUID = UUID.randomUUID()
     var number: Int = 0
     var seats: Int = 0
-    var status: String = "Free"
+    var status: TableStatus = TableStatus.Free
     val orders: List<Order> get() = Order.instances.filter { it.tableId == tableId }
     var currentState: TableState = TableState.Free
         private set
@@ -130,16 +145,41 @@ class Table : XtActive {
     }
 
     private fun enterFree(rcvdEvt: TableEvent?) {
-        this.status = "Free"
+        var busy: Boolean = false
+
+        this.status = TableStatus.Free
+        busy = this.hasActiveOrders()
+        if (busy) {
+            Engine.post(this, TableEvent.Occupy(), true)
+        }
     }
 
     private fun enterOccupied(rcvdEvt: TableEvent?) {
-        this.status = "Occupied"
+        this.status = TableStatus.Occupied
     }
 
     private fun enterCleaning(rcvdEvt: TableEvent?) {
-        this.status = "Cleaning"
-        Notify.scheduleCleaning(this.number)
+        this.status = TableStatus.Cleaning
+        Notifier.scheduleCleaning(tableNumber = this.number)
+    }
+
+    fun hasActiveOrders(): Boolean {
+        var orders: List<Order> = emptyList()
+        var ord: Order? = null
+
+        orders = this.orders.distinct()
+        for (ord_it in orders) {
+            ord = ord_it
+            if ((ord!!.status != OrderStatus.Draft)) {
+                if ((ord!!.status != OrderStatus.Paid)) {
+                    if ((ord!!.status != OrderStatus.Cancelled)) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+        throw IllegalStateException("tidak ada return")
     }
 
     // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
@@ -156,7 +196,7 @@ sealed class OrderEvent {
     class KitchenDone : OrderEvent()
     class Serve : OrderEvent()
     class Cancel : OrderEvent()
-    class Pay(val amountPaid: Int) : OrderEvent()
+    class Pay(val amountPaid: Double, val method: PaymentMethod) : OrderEvent()
     class PaymentOk : OrderEvent()
     class PaymentShort : OrderEvent()
 }
@@ -165,15 +205,16 @@ enum class OrderState { Draft, Submitted, InKitchen, Ready, Served, Paying, Paid
 class Order : XtActive {
     var orderId: UUID = UUID.randomUUID()
     var tableId: UUID? = null
-    var createdAt: Instant = Instant.EPOCH
+    var submittedAt: Instant = Instant.EPOCH
     var paidAt: Instant = Instant.EPOCH
-    var status: String = "Draft"
-    var total: Int = 0
-    var amountPaid: Int = 0
-    var change: Int = 0
+    var status: OrderStatus = OrderStatus.Draft
+    var paymentMethod: PaymentMethod = PaymentMethod.Cash
+    var total: Double = 0.0
+    var amountPaid: Double = 0.0
+    var change: Double = 0.0
     val table: Table? get() = Table.instances.firstOrNull { it.tableId == tableId }
-    val orderItems: List<OrderItem> get() = OrderItem.instances.filter { it.orderId == orderId }
     val kitchenTicket: KitchenTicket? get() = KitchenTicket.instances.firstOrNull { it.orderId == orderId }
+    val orderItems: List<OrderItem> get() = OrderItem.instances.filter { it.orderId == orderId }
     var currentState: OrderState = OrderState.Draft
         private set
 
@@ -253,10 +294,7 @@ class Order : XtActive {
     }
 
     private fun enterDraft(rcvdEvt: OrderEvent?) {
-        this.status = "Draft"
-        this.createdAt = Instant.now()
-        this.total = 0
-        LOG.log_info("Order created")
+        this.status = OrderStatus.Draft
     }
 
     private fun enterSubmitted(rcvdEvt: OrderEvent?) {
@@ -264,20 +302,22 @@ class Order : XtActive {
         var tbl: Table? = null
         var tkt: KitchenTicket? = null
 
-        this.status = "Submitted"
+        this.status = OrderStatus.Submitted
+        this.submittedAt = Time.current_clock()
+        this.total = this.calculateTotal()
         lines = this.orderItems.distinct()
-        if ((lines.size == 0)) {
-            LOG.log_info("Empty order, cancelling")
+        if (((lines.size == 0) || (this.total <= 0.0))) {
+            Logger.LogInfo(message = "Empty order, cancelling")
             Engine.post(this, OrderEvent.Cancel(), true)
         }
         else {
-            this.total = this.calculateTotal()
             tbl = this.table
             if ((tbl != null)) {
                 Engine.post(tbl!!, TableEvent.Occupy(), false)
             }
             tkt = KitchenTicket().also { /* terdaftar di init */ }
             tkt!!.orderId = this.orderId
+            tkt!!.queuedAt = Time.current_clock()
             Engine.post(this, OrderEvent.SendToKitchen(), true)
         }
     }
@@ -285,7 +325,7 @@ class Order : XtActive {
     private fun enterInKitchen(rcvdEvt: OrderEvent?) {
         var tkt: KitchenTicket? = null
 
-        this.status = "InKitchen"
+        this.status = OrderStatus.InKitchen
         tkt = this.kitchenTicket
         if ((tkt != null)) {
             Engine.post(tkt!!, KitchenTicketEvent.Accept(), false)
@@ -295,106 +335,180 @@ class Order : XtActive {
     private fun enterReady(rcvdEvt: OrderEvent?) {
         var tbl: Table? = null
 
-        this.status = "Ready"
+        this.status = OrderStatus.Ready
         tbl = this.table
         if ((tbl != null)) {
-            Notify.callWaiter(tbl!!.number, "Order ready")
+            if ((tbl!!.status != TableStatus.Cleaning)) {
+                Notifier.callWaiter(tableNumber = tbl!!.number, message = "Order ready")
+            }
         }
     }
 
     private fun enterServed(rcvdEvt: OrderEvent?) {
         var tkt: KitchenTicket? = null
 
-        this.status = "Served"
+        this.status = OrderStatus.Served
         tkt = this.kitchenTicket
         if ((tkt != null)) {
-            Engine.post(tkt!!, KitchenTicketEvent.Collected(), false)
+            if ((tkt!!.status == TicketStatus.Ready)) {
+                Engine.post(tkt!!, KitchenTicketEvent.Collected(), false)
+            }
         }
     }
 
     private fun enterPaying(rcvdEvt: OrderEvent?) {
-        val rcvd_amountPaid: Int = when (rcvdEvt) {
+        val rcvd_amountPaid: Double = when (rcvdEvt) {
             is OrderEvent.Pay -> rcvdEvt.amountPaid
             else -> error("rcvd_evt.amountPaid tidak tersedia")
         }
-
-        this.amountPaid = rcvd_amountPaid
-        if ((this.amountPaid == this.total)) {
-            this.change = 0
-            Engine.post(this, OrderEvent.PaymentOk(), true)
+        val rcvd_method: PaymentMethod = when (rcvdEvt) {
+            is OrderEvent.Pay -> rcvdEvt.method
+            else -> error("rcvd_evt.method tidak tersedia")
         }
-        else if ((this.amountPaid > this.total)) {
+
+        this.status = OrderStatus.Paying
+        this.amountPaid = rcvd_amountPaid
+        this.paymentMethod = rcvd_method
+        if ((this.amountPaid >= this.total)) {
+            if ((this.paymentMethod != PaymentMethod.Cash)) {
+                PaymentGateway.requestPayment(orderId = this.orderId, amount = this.total, method = this.paymentMethod)
+            }
             this.change = (this.amountPaid - this.total)
             Engine.post(this, OrderEvent.PaymentOk(), true)
         }
         else {
-            LOG.log_info("Payment insufficient")
+            this.change = 0.0
+            Logger.LogInfo(message = "Payment insufficient")
             Engine.post(this, OrderEvent.PaymentShort(), true)
         }
     }
 
     private fun enterPaid(rcvdEvt: OrderEvent?) {
         var tbl: Table? = null
+        var busy: Boolean = false
 
-        this.status = "Paid"
-        this.paidAt = Instant.now()
-        PaymentGateway.requestPayment(orderId = this.orderId, amount = this.total)
+        this.status = OrderStatus.Paid
+        this.paidAt = Time.current_clock()
         tbl = this.table
         if ((tbl != null)) {
-            Engine.post(tbl!!, TableEvent.Release(), false)
+            busy = tbl!!.hasActiveOrders()
+            if (!(busy)) {
+                Engine.post(tbl!!, TableEvent.Release(), false)
+            }
         }
     }
 
     private fun enterCancelled(rcvdEvt: OrderEvent?) {
         var tkt: KitchenTicket? = null
         var tbl: Table? = null
+        var busy: Boolean = false
 
-        this.status = "Cancelled"
+        this.status = OrderStatus.Cancelled
+        this.releaseStock()
         tkt = this.kitchenTicket
         if ((tkt != null)) {
             Engine.post(tkt!!, KitchenTicketEvent.Void(), false)
         }
         tbl = this.table
         if ((tbl != null)) {
-            Engine.post(tbl!!, TableEvent.Release(), false)
+            busy = tbl!!.hasActiveOrders()
+            if (!(busy)) {
+                Engine.post(tbl!!, TableEvent.Release(), false)
+            }
         }
     }
 
     fun addItem(menuItemId: UUID, quantity: Int) {
         var item: MenuItem? = null
+        var ok: Boolean = false
         var line: OrderItem? = null
 
-        item = MenuItem.instances.firstOrNull { selected -> (selected.menuItemId == menuItemId) }
-        if ((item == null)) {
-            LOG.log_error("Menu item not found")
+        if ((this.status != OrderStatus.Draft)) {
+            Logger.LogInfo(message = "Items can only be added while the order is Draft")
             return
         }
-        if (item!!.canServe(quantity)) {
+        if ((quantity <= 0)) {
+            Logger.LogFailure(message = "Quantity must be positive")
+            return
+        }
+        item = MenuItem.instances.firstOrNull { selected -> (selected.menuItemId == menuItemId) }
+        if ((item == null)) {
+            Logger.LogFailure(message = "Menu item not found")
+            return
+        }
+        ok = item!!.canServe(portions = quantity)
+        if (!(ok)) {
+            Logger.LogInfo(message = ("Insufficient stock for ".toString() + item!!.name.toString()))
+            return
+        }
+        line = this.orderItems.firstOrNull { selected -> (selected.menuItemId == menuItemId) }
+        if ((line == null)) {
             line = OrderItem().also { /* terdaftar di init */ }
-            line!!.quantity = quantity
-            line!!.subtotal = (item!!.price * quantity)
             line!!.orderId = this.orderId
             line!!.menuItemId = item!!.menuItemId
-            this.total = this.calculateTotal()
+            line!!.quantity = quantity
         }
         else {
-            LOG.log_info(("Insufficient stock for ".toString() + item!!.name.toString()))
+            line!!.quantity = (line!!.quantity + quantity)
         }
+        line!!.subtotal = (item!!.price * line!!.quantity.toDouble())
+        item!!.reduceStock(portions = quantity)
+        if ((item!!.stockPortions <= 0)) {
+            item!!.markUnavailable()
+        }
+        this.total = this.calculateTotal()
     }
 
-    fun calculateTotal(): Int {
+    fun removeItem(menuItemId: UUID) {
+        var line: OrderItem? = null
+        var item: MenuItem? = null
+
+        if ((this.status != OrderStatus.Draft)) {
+            Logger.LogInfo(message = "Items can only be removed while the order is Draft")
+            return
+        }
+        line = this.orderItems.firstOrNull { selected -> (selected.menuItemId == menuItemId) }
+        if ((line == null)) {
+            return
+        }
+        item = line!!.menuItem
+        if ((item != null)) {
+            item!!.restock(portions = line!!.quantity)
+            line!!.orderId = null
+            line!!.menuItemId = null
+        }
+        line!!.delete()
+        this.total = this.calculateTotal()
+    }
+
+    fun calculateTotal(): Double {
         var lines: List<OrderItem> = emptyList()
-        var sum: Int = 0
+        var sum: Double = 0.0
         var line: OrderItem? = null
 
         lines = this.orderItems.distinct()
-        sum = 0
+        sum = 0.0
         for (line_it in lines) {
             line = line_it
             sum = (sum + line!!.subtotal)
         }
         return sum
         throw IllegalStateException("tidak ada return")
+    }
+
+    fun releaseStock() {
+        var lines: List<OrderItem> = emptyList()
+        var line: OrderItem? = null
+        var item: MenuItem? = null
+
+        lines = this.orderItems.distinct()
+        for (line_it in lines) {
+            line = line_it
+            item = line!!.menuItem
+            if ((item != null)) {
+                item!!.restock(portions = line!!.quantity)
+            }
+        }
     }
 
     // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
@@ -406,11 +520,10 @@ class Order : XtActive {
 }
 
 class OrderItem {
-    var orderItemId: UUID = UUID.randomUUID()
     var orderId: UUID? = null
     var menuItemId: UUID? = null
     var quantity: Int = 0
-    var subtotal: Int = 0
+    var subtotal: Double = 0.0
     val order: Order? get() = Order.instances.firstOrNull { it.orderId == orderId }
     val menuItem: MenuItem? get() = MenuItem.instances.firstOrNull { it.menuItemId == menuItemId }
     init {
@@ -428,10 +541,12 @@ class OrderItem {
 class MenuItem {
     var menuItemId: UUID = UUID.randomUUID()
     var name: String = ""
-    var price: Int = 0
+    var price: Double = 0.0
     var stockPortions: Int = 0
     var isActive: Boolean = true
     val orderItems: List<OrderItem> get() = OrderItem.instances.filter { it.menuItemId == menuItemId }
+    val foods: List<Food> get() = Food.instances.filter { it.menuItemId == menuItemId }
+    val beverages: List<Beverage> get() = Beverage.instances.filter { it.menuItemId == menuItemId }
     init {
         instances.add(this)
     }
@@ -445,12 +560,57 @@ class MenuItem {
         this.stockPortions = (this.stockPortions - portions)
     }
 
+    fun restock(portions: Int) {
+        this.stockPortions = (this.stockPortions + portions)
+        this.isActive = true
+    }
+
+    fun markUnavailable() {
+        this.isActive = false
+    }
+
     // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
     fun delete() {
         instances.remove(this)
     }
 
     companion object { val instances = mutableListOf<MenuItem>() }
+}
+
+class Food {
+    var menuItemId: UUID? = null
+    var category: FoodCategory = FoodCategory.Snack
+    var isVegetarian: Boolean = false
+    var calories: Int = 0
+    val menuItem: MenuItem? get() = MenuItem.instances.firstOrNull { it.menuItemId == menuItemId }
+    init {
+        instances.add(this)
+    }
+
+    // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
+    fun delete() {
+        instances.remove(this)
+    }
+
+    companion object { val instances = mutableListOf<Food>() }
+}
+
+class Beverage {
+    var menuItemId: UUID? = null
+    var category: BeverageCategory = BeverageCategory.Coffee
+    var volumeMl: Int = 0
+    var isCold: Boolean = false
+    val menuItem: MenuItem? get() = MenuItem.instances.firstOrNull { it.menuItemId == menuItemId }
+    init {
+        instances.add(this)
+    }
+
+    // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
+    fun delete() {
+        instances.remove(this)
+    }
+
+    companion object { val instances = mutableListOf<Beverage>() }
 }
 
 sealed class KitchenTicketEvent {
@@ -464,7 +624,7 @@ enum class KitchenTicketState { Queued, Preparing, Ready, Completed, Voided }
 class KitchenTicket : XtActive {
     var ticketId: UUID = UUID.randomUUID()
     var orderId: UUID? = null
-    var status: String = "Queued"
+    var status: TicketStatus = TicketStatus.Queued
     var queuedAt: Instant = Instant.EPOCH
     var startedAt: Instant = Instant.EPOCH
     var readyAt: Instant = Instant.EPOCH
@@ -529,29 +689,17 @@ class KitchenTicket : XtActive {
     }
 
     private fun enterQueued(rcvdEvt: KitchenTicketEvent?) {
-        this.status = "Queued"
-        this.queuedAt = Instant.now()
+        this.status = TicketStatus.Queued
     }
 
     private fun enterPreparing(rcvdEvt: KitchenTicketEvent?) {
         var tbl: Table? = null
-        var lines: List<OrderItem> = emptyList()
-        var line: OrderItem? = null
-        var item: MenuItem? = null
 
-        this.status = "Preparing"
-        this.startedAt = Instant.now()
+        this.status = TicketStatus.Preparing
+        this.startedAt = Time.current_clock()
         tbl = this.order?.table
         if ((tbl != null)) {
             KitchenPrinter.printTicket(ticketId = this.ticketId, tableNumber = tbl!!.number)
-        }
-        lines = this.order?.orderItems.orEmpty().distinct()
-        for (line_it in lines) {
-            line = line_it
-            item = line!!.menuItem
-            if ((item != null)) {
-                item!!.reduceStock(portions = line!!.quantity)
-            }
         }
         Engine.post(this, KitchenTicketEvent.Done(), true)
     }
@@ -559,8 +707,8 @@ class KitchenTicket : XtActive {
     private fun enterReady(rcvdEvt: KitchenTicketEvent?) {
         var ord: Order? = null
 
-        this.status = "Ready"
-        this.readyAt = Instant.now()
+        this.status = TicketStatus.Ready
+        this.readyAt = Time.current_clock()
         ord = this.order
         if ((ord != null)) {
             Engine.post(ord!!, OrderEvent.KitchenDone(), false)
@@ -568,11 +716,12 @@ class KitchenTicket : XtActive {
     }
 
     private fun enterCompleted(rcvdEvt: KitchenTicketEvent?) {
-        this.status = "Completed"
+        this.status = TicketStatus.Completed
     }
 
     private fun enterVoided(rcvdEvt: KitchenTicketEvent?) {
-        this.status = "Voided"
+        this.status = TicketStatus.Voided
+        Logger.LogInfo(message = "Ticket voided")
     }
 
     // Menghapus instance dari daftar; referensi yang menunjuk instance ini menjadi menggantung.
@@ -592,44 +741,60 @@ fun main() {
     t2.seats = 2
     val m1 = MenuItem()
     m1.name = "Latte"
-    m1.price = 28000
+    m1.price = 28000.0
     m1.stockPortions = 10
     m1.isActive = true
+    val b1 = Beverage()
+    b1.category = BeverageCategory.Coffee
+    b1.volumeMl = 250
+    b1.isCold = false
+    b1.menuItemId = m1.menuItemId
     val m2 = MenuItem()
     m2.name = "Croissant"
-    m2.price = 22000
+    m2.price = 22000.0
     m2.stockPortions = 1
     m2.isActive = true
+    val f1 = Food()
+    f1.category = FoodCategory.Snack
+    f1.isVegetarian = true
+    f1.calories = 310
+    f1.menuItemId = m2.menuItemId
+    println("--- Skenario 1: 2 Latte + 1 Croissant lewat addItem, stok Croissant habis, bayar kurang lalu cukup ---")
     val o1 = Order()
     o1.tableId = t1.tableId
-    val l1 = OrderItem()
-    l1.quantity = 2
-    l1.subtotal = 56000
-    l1.orderId = o1.orderId
-    l1.menuItemId = m1.menuItemId
-    val l2 = OrderItem()
-    l2.quantity = 1
-    l2.subtotal = 22000
-    l2.orderId = o1.orderId
-    l2.menuItemId = m2.menuItemId
-    println("--- Skenario 1: pesanan 2 Latte + 1 Croissant dikirim ke dapur sampai siap ---")
+    o1.addItem(menuItemId = m1.menuItemId, quantity = 2)
+    o1.addItem(menuItemId = m2.menuItemId, quantity = 1)
+    println("--- Croissant tinggal 0: addItem kedua harus ditolak (Insufficient stock), total tetap 78000 ---")
+    o1.addItem(menuItemId = m2.menuItemId, quantity = 1)
     Engine.post(o1, OrderEvent.Submit(), false)
     Engine.run()
     println("--- Pesanan disajikan ---")
     Engine.post(o1, OrderEvent.Serve(), false)
     Engine.run()
-    println("--- Pembayaran kurang (50000 < 78000) ---")
-    Engine.post(o1, OrderEvent.Pay(amountPaid = 50000), false)
+    println("--- Pembayaran kurang (50000 < 78000): kembali ke Served, tiket tidak dikirimi Collected lagi ---")
+    Engine.post(o1, OrderEvent.Pay(amountPaid = 50000.0, method = PaymentMethod.Cash), false)
     Engine.run()
-    println("--- Pembayaran cukup (100000), kembalian 22000 ---")
-    Engine.post(o1, OrderEvent.Pay(amountPaid = 100000), false)
+    println("--- Pembayaran cukup (100000, QRIS), kembalian 22000 ---")
+    Engine.post(o1, OrderEvent.Pay(amountPaid = 100000.0, method = PaymentMethod.Qris), false)
     Engine.run()
-    println("--- Meja dibersihkan ---")
+    println("--- Meja t1 dibersihkan ---")
     Engine.post(t1, TableEvent.Cleaned(), false)
     Engine.run()
-    println("--- Skenario 2: pesanan kosong otomatis dibatalkan ---")
+    println("--- Skenario 2: pesanan kosong otomatis dibatalkan; meja t2 tetap Free (Release diabaikan) ---")
     val o2 = Order()
     o2.tableId = t2.tableId
     Engine.post(o2, OrderEvent.Submit(), false)
     Engine.run()
+    println("--- Skenario 3: gabung item duplikat, removeItem mengembalikan stok, cancel di Draft ---")
+    val o3 = Order()
+    o3.tableId = t2.tableId
+    o3.addItem(menuItemId = m1.menuItemId, quantity = 3)
+    o3.addItem(menuItemId = m1.menuItemId, quantity = 2)
+    println("--- Baris Latte digabung jadi quantity 5, stok Latte 8 -> 3 ---")
+    o3.removeItem(menuItemId = m1.menuItemId)
+    println("--- Stok Latte kembali 8, total 0 ---")
+    o3.addItem(menuItemId = m1.menuItemId, quantity = 1)
+    Engine.post(o3, OrderEvent.Cancel(), false)
+    Engine.run()
+    println("--- Cancel di Draft: stok dikembalikan (Latte 8), Release ke t2 diabaikan ---")
 }

@@ -543,6 +543,83 @@ function ruteLoop(edge, node) {
   }
 }
 
+// ---------- garis putus-putus class asosiatif ----------
+
+function titikGridDiSegmen(seg) {
+  const hasil = []
+  if (seg.x1 === seg.x2 && seg.y1 !== seg.y2 && Math.abs(seg.x1 % GRID) < 1e-9) {
+    const lo = Math.min(seg.y1, seg.y2)
+    const hi = Math.max(seg.y1, seg.y2)
+    for (let y = Math.ceil((lo + 1) / GRID) * GRID; y <= hi - 1; y += GRID) {
+      hasil.push({ x: seg.x1, y })
+    }
+  } else if (seg.y1 === seg.y2 && seg.x1 !== seg.x2 && Math.abs(seg.y1 % GRID) < 1e-9) {
+    const lo = Math.min(seg.x1, seg.x2)
+    const hi = Math.max(seg.x1, seg.x2)
+    for (let x = Math.ceil((lo + 1) / GRID) * GRID; x <= hi - 1; x += GRID) {
+      hasil.push({ x, y: seg.y1 })
+    }
+  }
+  return hasil
+}
+
+function titikLayakAsosiasi(p, blocked, cols, rows, labels, boxes) {
+  const gx = Math.round(p.x / GRID)
+  const gy = Math.round(p.y / GRID)
+  if (Math.abs(gx * GRID - p.x) > 1e-6 || Math.abs(gy * GRID - p.y) > 1e-6) return false
+  if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false
+  if (blocked[gy * cols + gx]) return false
+  const kotak = { x: p.x - 5, y: p.y - 5, width: 10, height: 10 }
+  if (labels.some((l) => beririsan(kotak, l))) return false
+  if (kenaKotak(kotak, boxes)) return false
+  return true
+}
+
+function pilihAnchorAsosiasi(relEdge, blocked, cols, rows, labels, boxes) {
+  const segs = [...relEdge.segments].sort((a, b) =>
+    (Math.abs(b.x2 - b.x1) + Math.abs(b.y2 - b.y1))
+    - (Math.abs(a.x2 - a.x1) + Math.abs(a.y2 - a.y1)))
+  for (const seg of segs) {
+    const kandidat = titikGridDiSegmen(seg)
+      .filter((p) => titikLayakAsosiasi(p, blocked, cols, rows, labels, boxes))
+    if (kandidat.length === 0) continue
+    const tengah = { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 }
+    const jarak = (p) => Math.abs(p.x - tengah.x) + Math.abs(p.y - tengah.y)
+    kandidat.sort((a, b) => jarak(a) - jarak(b) || a.y - b.y || a.x - b.x)
+    return kandidat[0]
+  }
+  const seg = segs[0]
+  if (!seg) return null
+  return {
+    x: Math.round(((seg.x1 + seg.x2) / 2) / GRID) * GRID,
+    y: Math.round(((seg.y1 + seg.y2) / 2) / GRID) * GRID,
+  }
+}
+
+function ruteAsosiasi(asosBox, rel, relEdge, ctx) {
+  const anchor = pilihAnchorAsosiasi(relEdge, ctx.blocked, ctx.cols, ctx.rows, ctx.labels, ctx.boxes)
+  if (!anchor) return null
+  const sisi = pilihSisi(asosBox, { x: anchor.x, y: anchor.y, width: 0, height: 0 })[0]
+  const portFrom = titikPort(asosBox, sisi, 0.5)
+  const o1 = titikLuar(portFrom, sisi)
+  const jalur = cariJalur(o1, anchor, ctx.blocked, ctx.ukuran.width, ctx.ukuran.height, ctx.pakai)
+  const titik = sederhanakan([portFrom, ...jalur, anchor])
+  return {
+    id: `${rel.id}-asosiasi`,
+    relationId: rel.id,
+    associative: true,
+    from: asosBox.name,
+    to: rel.id,
+    dashed: true,
+    portFrom,
+    sideFrom: sisi,
+    portTo: anchor,
+    sideTo: null,
+    points: titik,
+    segments: keSegmen(titik),
+  }
+}
+
 // ---------- label ----------
 
 function labelRect(teks, cx, cy) {
@@ -739,6 +816,16 @@ export function routeClassDiagram(model) {
       edge.toMult, edge.toRole, labels, boxes)
   }
 
+  const ctx = { blocked, cols, rows, labels, boxes, ukuran, pakai }
+  for (const rel of relations) {
+    if (!rel.associativeClass) continue
+    const asosBox = petaNode.get(rel.associativeClass)
+    const relEdge = edges.find((e) => e.id === rel.id && !e.associative)
+    if (!asosBox || !relEdge) continue
+    const konektor = ruteAsosiasi(asosBox, rel, relEdge, ctx)
+    if (konektor) edges.push(konektor)
+  }
+
   const kananKotak = Math.max(MARGIN, ...boxes.map((b) => b.x + b.width))
   const bawahKotak = Math.max(MARGIN, ...boxes.map((b) => b.y + b.height))
   const kananLabel = Math.max(0, ...labels.map((l) => l.x + l.width))
@@ -756,9 +843,29 @@ export function routeClassDiagram(model) {
   }
 }
 
+// External entity tanpa relasi tidak digambar di diagram class.
+// Class internal tanpa relasi tetap digambar (spec §9.1).
+function kelasUntukDiagram(classes, relationships) {
+  const berelasi = new Set()
+  const catat = (nama) => {
+    if (typeof nama === 'string' && nama !== '') berelasi.add(nama)
+  }
+  for (const r of relationships) {
+    catat(r.from)
+    catat(r.to)
+    catat(r.superclass)
+    catat(r.associativeClass)
+    if (Array.isArray(r.subclasses)) r.subclasses.forEach(catat)
+  }
+  return classes.filter((k) => k.kind !== 'external' || berelasi.has(k.name))
+}
+
 export function buildClassModel(model) {
-  const classes = model?.classes ?? []
   const relationships = model?.relationships ?? []
+  const classes = kelasUntukDiagram(model?.classes ?? [], relationships)
+  const kelasAsosiatif = new Set(
+    relationships.map((r) => r.associativeClass).filter((n) => typeof n === 'string' && n !== ''),
+  )
   const mentah = classes.map((k, index) => {
     const sections = isiBox(k)
     const meta = metaKelas(k)
@@ -771,6 +878,7 @@ export function buildClassModel(model) {
       kind: k.kind,
       active: k.kind === 'active',
       external: k.kind === 'external',
+      associative: kelasAsosiatif.has(k.name),
       meta,
       stereotype: k.kind === 'external' ? '«external»' : null,
       sections,
@@ -795,6 +903,7 @@ export function buildClassModel(model) {
       toMult: r.toMultLabel,
       fromRole: r.roleFrom,
       toRole: r.roleTo,
+      associativeClass: r.associativeClass ?? null,
     }))
   const rute = routeClassDiagram({ boxes, relations })
   const items = legenda()

@@ -181,6 +181,30 @@ test('T6.1 class external di baris bawah tanpa garis relasi', () => {
   assert.equal(r3.dashed, true)
 })
 
+test('T6.1 external entity tanpa relasi tidak digambar, class internal tetap tampil', () => {
+  const mentah = modelMini()
+  // Hapus R1/R2/R3: tidak ada relasi sama sekali.
+  mentah.relationships = []
+  const d = buildClassModel(modelDari(mentah))
+  assert.deepEqual(d.boxes.map((b) => b.name).sort(), ['Alpha', 'Beta'])
+  assert.equal(d.boxes.some((b) => b.external), false)
+
+  // Tambah external entity yang punya relasi: tetap digambar sebagai «external».
+  mentah.model.push({
+    type: 'class', class_id: 'C4', class_name: 'RelExt', KL: 'REX', is_external: true,
+    attributes: [], operations: ['kirim()'], states: [],
+  })
+  mentah.relationships = [{
+    rel_id: 'R9', type: 'binary',
+    from_class: 'C1', from_class_role: 'owner', from_class_multiplicity: '1',
+    to_class: 'C4', to_class_role: 'callee', to_class_multiplicity: '0_star',
+  }]
+  const d2 = buildClassModel(modelDari(mentah))
+  const ext = d2.boxes.filter((b) => b.external)
+  assert.deepEqual(ext.map((b) => b.name), ['RelExt'])
+  assert.equal(ext[0].stereotype, '«external»')
+})
+
 test('T6.1 relasi ortogonal, label terpisah, dan reflexive loop', () => {
   const d = buildClassModel(modelDari(modelMini()))
   const r1 = d.edges.find((e) => e.id === 'R1')
@@ -215,8 +239,16 @@ for (const nama of FIXTURES) {
     const model = modelDari(mentah)
     const d = buildClassModel(model)
 
-    assert.equal(d.boxes.length, model.classes.length)
+    const namaBerelasi = new Set()
+    for (const r of model.relationships) {
+      for (const nama of [r.from, r.to, r.superclass, r.associativeClass, ...(r.subclasses ?? [])]) {
+        if (typeof nama === 'string' && nama !== '') namaBerelasi.add(nama)
+      }
+    }
+    const kelasTampil = model.classes.filter((k) => k.kind !== 'external' || namaBerelasi.has(k.name))
+    assert.equal(d.boxes.length, kelasTampil.length)
     assert.ok(d.boxes.length > 0)
+    assert.equal(d.boxes.some((b) => b.external && !namaBerelasi.has(b.name)), false)
     assert.ok(d.legend.items.length >= 4)
     assert.ok(d.width > 0 && d.height > d.legend.y)
 

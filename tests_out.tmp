@@ -1,0 +1,1113 @@
+TAP version 13
+# Subtest: ast: node ekspresi punya ty null, node statement tidak
+ok 1 - ast: node ekspresi punya ty null, node statement tidak
+  ---
+  duration_ms: 2.9961
+  ...
+# Subtest: ast: action membungkus statements
+ok 2 - ast: action membungkus statements
+  ---
+  duration_ms: 0.3023
+  ...
+# Subtest: ast: attrExpr, call, args, dan target bridge/instance
+ok 3 - ast: attrExpr, call, args, dan target bridge/instance
+  ---
+  duration_ms: 3.3635
+  ...
+# Subtest: ast: select related menyimpan hop apa adanya
+ok 4 - ast: select related menyimpan hop apa adanya
+  ---
+  duration_ms: 0.5694
+  ...
+# Subtest: ast: duration membawa nilai dan satuan
+ok 5 - ast: duration membawa nilai dan satuan
+  ---
+  duration_ms: 0.2495
+  ...
+# Subtest: ast: varExpr berbeda dari lvalue var
+ok 6 - ast: varExpr berbeda dari lvalue var
+  ---
+  duration_ms: 0.3865
+  ...
+# Subtest: T001: variabel dipakai sebelum didefinisikan
+ok 7 - T001: variabel dipakai sebelum didefinisikan
+  ---
+  duration_ms: 25.5825
+  ...
+# Subtest: T001: variabel hasil select baru boleh dipakai setelah select
+ok 8 - T001: variabel hasil select baru boleh dipakai setelah select
+  ---
+  duration_ms: 2.0099
+  ...
+# Subtest: T002: class pada create tidak ditemukan
+ok 9 - T002: class pada create tidak ditemukan
+  ---
+  duration_ms: 2.578
+  ...
+# Subtest: T002: referensi class ambigu (KL sama) dilaporkan
+ok 10 - T002: referensi class ambigu (KL sama) dilaporkan
+  ---
+  duration_ms: 1.1783
+  ...
+# Subtest: T003: atribut tidak ada + saran ejaan
+ok 11 - T003: atribut tidak ada + saran ejaan
+  ---
+  duration_ms: 1.4417
+  ...
+# Subtest: T003: atribut yang ada tidak dilaporkan
+ok 12 - T003: atribut yang ada tidak dilaporkan
+  ---
+  duration_ms: 7.0288
+  ...
+# Subtest: T003: atribut pada class hasil select diperiksa
+ok 13 - T003: atribut pada class hasil select diperiksa
+  ---
+  duration_ms: 11.2457
+  ...
+# Subtest: T004: relasi tidak punya pemegang (external) tidak bisa dinavigasi
+ok 14 - T004: relasi tidak punya pemegang (external) tidak bisa dinavigasi
+  ---
+  duration_ms: 3.2772
+  ...
+# Subtest: T004: relasi tidak menghubungkan class yang dinavigasi
+ok 15 - T004: relasi tidak menghubungkan class yang dinavigasi
+  ---
+  duration_ms: 10.9074
+  ...
+# Subtest: T004: relasi tidak ditemukan pada hop
+ok 16 - T004: relasi tidak ditemukan pada hop
+  ---
+  duration_ms: 5.4099
+  ...
+# Subtest: T005: event tidak terdefinisi untuk class target
+ok 17 - T005: event tidak terdefinisi untuk class target
+  ---
+  duration_ms: 4.6839
+  ...
+# Subtest: T005: target generate bukan active class
+ok 18 - T005: target generate bukan active class
+  ---
+  duration_ms: 1.3008
+  ...
+# Subtest: T005: label harus sama dengan event_id
+ok 19 - T005: label harus sama dengan event_id
+  ---
+  duration_ms: 2.2725
+  ...
+# Subtest: T006: jumlah argumen generate tidak cocok
+ok 20 - T006: jumlah argumen generate tidak cocok
+  ---
+  duration_ms: 0.9312
+  ...
+# Subtest: T006: nama parameter generate salah
+ok 21 - T006: nama parameter generate salah
+  ---
+  duration_ms: 2.4657
+  ...
+# Subtest: T006: tipe argumen operasi instance tidak cocok
+ok 22 - T006: tipe argumen operasi instance tidak cocok
+  ---
+  duration_ms: 4.1738
+  ...
+# Subtest: T006: posisional dicampur named
+ok 23 - T006: posisional dicampur named
+  ---
+  duration_ms: 0.7071
+  ...
+# Subtest: T007: operasi tidak ada pada class
+ok 24 - T007: operasi tidak ada pada class
+  ---
+  duration_ms: 0.4158
+  ...
+# Subtest: T007: bridge terdeklarasi tetapi fungsi tidak ada
+ok 25 - T007: bridge terdeklarasi tetapi fungsi tidak ada
+  ---
+  duration_ms: 1.1
+  ...
+# Subtest: T007: bridge tak terdeklarasi harus konsisten antar-action
+ok 26 - T007: bridge tak terdeklarasi harus konsisten antar-action
+  ---
+  duration_ms: 1.3806
+  ...
+# Subtest: T008: assignment tipe tidak cocok
+ok 27 - T008: assignment tipe tidak cocok
+  ---
+  duration_ms: 1.6389
+  ...
+# Subtest: T008: kondisi if bukan boolean
+ok 28 - T008: kondisi if bukan boolean
+  ---
+  duration_ms: 1.3136
+  ...
+# Subtest: T008: operator tidak cocok
+ok 29 - T008: operator tidak cocok
+  ---
+  duration_ms: 0.6662
+  ...
+# Subtest: T009: variabel berubah tipe
+ok 30 - T009: variabel berubah tipe
+  ---
+  duration_ms: 0.4098
+  ...
+# Subtest: T009: real → integer tidak dianggap berubah tipe
+ok 31 - T009: real → integer tidak dianggap berubah tipe
+  ---
+  duration_ms: 1.0165
+  ...
+# Subtest: T010: rcvd_evt di state awal
+ok 32 - T010: rcvd_evt di state awal
+  ---
+  duration_ms: 0.9151
+  ...
+# Subtest: T010: rcvd_evt di body operasi
+ok 33 - T010: rcvd_evt di body operasi
+  ---
+  duration_ms: 0.4861
+  ...
+# Subtest: T010: parameter rcvd_evt tidak dibawa event masuk
+ok 34 - T010: parameter rcvd_evt tidak dibawa event masuk
+  ---
+  duration_ms: 5.1868
+  ...
+# Subtest: T010: parameter rcvd_evt bertipe berbeda pada dua transisi masuk
+ok 35 - T010: parameter rcvd_evt bertipe berbeda pada dua transisi masuk
+  ---
+  duration_ms: 4.4512
+  ...
+# Subtest: T010: selected di luar where
+ok 36 - T010: selected di luar where
+  ---
+  duration_ms: 0.6036
+  ...
+# Subtest: T010: param di state
+ok 37 - T010: param di state
+  ---
+  duration_ms: 2.669
+  ...
+# Subtest: T010: return di state
+ok 38 - T010: return di state
+  ---
+  duration_ms: 0.6396
+  ...
+# Subtest: T011: operand relate tidak cocok dengan ujung relasi
+ok 39 - T011: operand relate tidak cocok dengan ujung relasi
+  ---
+  duration_ms: 1.5918
+  ...
+# Subtest: T012: for each pada non-himpunan
+ok 40 - T012: for each pada non-himpunan
+  ---
+  duration_ms: 0.5161
+  ...
+# Subtest: T012: cardinality pada referensi tunggal
+ok 41 - T012: cardinality pada referensi tunggal
+  ---
+  duration_ms: 1.2561
+  ...
+# Subtest: T013: return tidak cocok dengan tipe kembalian
+ok 42 - T013: return tidak cocok dengan tipe kembalian
+  ---
+  duration_ms: 0.4155
+  ...
+# Subtest: T013: operasi non-void tanpa nilai return
+ok 43 - T013: operasi non-void tanpa nilai return
+  ---
+  duration_ms: 0.3332
+  ...
+# Subtest: checker: anotasi ty pada setiap ekspresi
+ok 44 - checker: anotasi ty pada setiap ekspresi
+  ---
+  duration_ms: 0.9507
+  ...
+# Subtest: checker: tabel variabel function-scope dan urut
+ok 45 - checker: tabel variabel function-scope dan urut
+  ---
+  duration_ms: 1.1323
+  ...
+# Subtest: checker: hop dua urutan dan arah maju/mundur
+ok 46 - checker: hop dua urutan dan arah maju/mundur
+  ---
+  duration_ms: 4.0882
+  ...
+# Subtest: checker: rcvd_evt valid tercatat di meta dan bertipe
+ok 47 - checker: rcvd_evt valid tercatat di meta dan bertipe
+  ---
+  duration_ms: 2.5033
+  ...
+# Subtest: checker: aturan .id memakai atribut naming tunggal
+ok 48 - checker: aturan .id memakai atribut naming tunggal
+  ---
+  duration_ms: 1.4309
+  ...
+# Subtest: checker: fixture tetap 0 error T dan tabel variabel terisi
+ok 49 - checker: fixture tetap 0 error T dan tabel variabel terisi
+  ---
+  duration_ms: 60.7091
+  ...
+# vending_machine: 8 kotak, 4 relasi, 20 label, 0 persilangan garis
+# tema_kelompok: 7 kotak, 4 relasi, 20 label, 0 persilangan garis
+# pos: 9 kotak, 7 relasi, 35 label, 0 persilangan garis
+# Subtest: T6.1 kotak class: meta {id,KL}, tanpa bagian State, akhiran {I}/{R}
+ok 50 - T6.1 kotak class: meta {id,KL}, tanpa bagian State, akhiran {I}/{R}
+  ---
+  duration_ms: 15.2647
+  ...
+# Subtest: T6.1 class external di baris bawah tanpa garis relasi
+ok 51 - T6.1 class external di baris bawah tanpa garis relasi
+  ---
+  duration_ms: 2.5789
+  ...
+# Subtest: T6.1 relasi ortogonal, label terpisah, dan reflexive loop
+ok 52 - T6.1 relasi ortogonal, label terpisah, dan reflexive loop
+  ---
+  duration_ms: 4.6204
+  ...
+# Subtest: T6.1 tata letak deterministik
+ok 53 - T6.1 tata letak deterministik
+  ---
+  duration_ms: 6.438
+  ...
+# Subtest: T6.3 invarian diagram class fixture vending_machine
+ok 54 - T6.3 invarian diagram class fixture vending_machine
+  ---
+  duration_ms: 22.1447
+  ...
+# Subtest: T6.3 invarian diagram class fixture tema_kelompok
+ok 55 - T6.3 invarian diagram class fixture tema_kelompok
+  ---
+  duration_ms: 9.8544
+  ...
+# Subtest: T6.3 invarian diagram class fixture pos
+ok 56 - T6.3 invarian diagram class fixture pos
+  ---
+  duration_ms: 40.5446
+  ...
+# Subtest: compile: JSON rusak menghasilkan V001 error berlokasi
+ok 57 - compile: JSON rusak menghasilkan V001 error berlokasi
+  ---
+  duration_ms: 4.9112
+  ...
+# Subtest: compile: JSON terkosong tidak crash dan tetap V001
+ok 58 - compile: JSON terkosong tidak crash dan tetap V001
+  ---
+  duration_ms: 1.8134
+  ...
+# Subtest: compile: model kosong valid → IR + Kotlin kerangka, asts kosong
+ok 59 - compile: model kosong valid → IR + Kotlin kerangka, asts kosong
+  ---
+  duration_ms: 10.327
+  ...
+# Subtest: compile: error V → hanya diagnostics, model null
+ok 60 - compile: error V → hanya diagnostics, model null
+  ---
+  duration_ms: 0.432
+  ...
+# Subtest: compile: pos.json → ok, IR 9 class, warning W001/W002/W007, 19 AST
+ok 61 - compile: pos.json → ok, IR 9 class, warning W001/W002/W007, 19 AST
+  ---
+  duration_ms: 105.882
+  ...
+# Subtest: compile: vending_machine.json → ok, satu W002 (Payment), 12 AST
+ok 62 - compile: vending_machine.json → ok, satu W002 (Payment), 12 AST
+  ---
+  duration_ms: 209.258
+  ...
+# Subtest: compile: tema_kelompok.json → 0 error, 0 peringatan (G2), 20 AST
+ok 63 - compile: tema_kelompok.json → 0 error, 0 peringatan (G2), 20 AST
+  ---
+  duration_ms: 59.0421
+  ...
+# Subtest: compile: O001 pada state membawa class/state dan baris:kolom
+ok 64 - compile: O001 pada state membawa class/state dan baris:kolom
+  ---
+  duration_ms: 2.2712
+  ...
+# Subtest: compile: O001 pada body operasi membawa class/operation
+ok 65 - compile: O001 pada body operasi membawa class/operation
+  ---
+  duration_ms: 1.1371
+  ...
+# Subtest: compile: O002 lexer juga membawa konteks action
+ok 66 - compile: O002 lexer juga membawa konteks action
+  ---
+  duration_ms: 1.4464
+  ...
+# Subtest: compile: deterministik (dua kali → identik)
+ok 67 - compile: deterministik (dua kali → identik)
+  ---
+  duration_ms: 51.7841
+  ...
+# Subtest: formatDiagnostic: tanpa lokasi tanpa kurung siku
+ok 68 - formatDiagnostic: tanpa lokasi tanpa kurung siku
+  ---
+  duration_ms: 0.2351
+  ...
+# Subtest: OAL §8.8: variabel di-hoist dengan tipe/default dari checker
+ok 69 - OAL §8.8: variabel di-hoist dengan tipe/default dari checker
+  ---
+  duration_ms: 23.912
+  ...
+# Subtest: OAL §8.8: literal string di-escape ($) dan konkatenasi memakai toString()
+ok 70 - OAL §8.8: literal string di-escape ($) dan konkatenasi memakai toString()
+  ---
+  duration_ms: 2.5061
+  ...
+# Subtest: OAL §8.8: integer→real memakai toDouble(), CurrentTime, dan durasi
+ok 71 - OAL §8.8: integer→real memakai toDouble(), CurrentTime, dan durasi
+  ---
+  duration_ms: 3.4958
+  ...
+# Subtest: OAL §8.8: if/elif/else, empty/not_empty, not, or, dan == integer/real
+ok 72 - OAL §8.8: if/elif/else, empty/not_empty, not, or, dan == integer/real
+  ---
+  duration_ms: 5.7657
+  ...
+# Subtest: OAL §8.8: create/delete dan assign atribut referensi
+ok 73 - OAL §8.8: create/delete dan assign atribut referensi
+  ---
+  duration_ms: 2.5469
+  ...
+# Subtest: OAL §8.8: relate/unrelate mengikuti pemegang, bukan urutan operand
+ok 74 - OAL §8.8: relate/unrelate mengikuti pemegang, bukan urutan operand
+  ---
+  duration_ms: 9.3367
+  ...
+# Subtest: OAL §8.8: select instances, where, for each, dan cardinality
+ok 75 - OAL §8.8: select instances, where, for each, dan cardinality
+  ---
+  duration_ms: 3.6991
+  ...
+# Subtest: OAL §8.8: navigasi related memakai properti 8.4 (single dan many)
+ok 76 - OAL §8.8: navigasi related memakai properti 8.4 (single dan many)
+  ---
+  duration_ms: 10.2683
+  ...
+# Subtest: OAL §8.8: rcvd_evt.x menjadi val rcvd_x = when (rcvdEvt)
+ok 77 - OAL §8.8: rcvd_evt.x menjadi val rcvd_x = when (rcvdEvt)
+  ---
+  duration_ms: 3.9042
+  ...
+# Subtest: OAL §8.8: generate ke self (true) dan ke instance lain (false)
+ok 78 - OAL §8.8: generate ke self (true) dan ke instance lain (false)
+  ---
+  duration_ms: 4.7058
+  ...
+# Subtest: OAL §8.8: X::fn(...) dan v.op(...) memanggil fungsi Kotlin
+ok 79 - OAL §8.8: X::fn(...) dan v.op(...) memanggil fungsi Kotlin
+  ---
+  duration_ms: 3.8275
+  ...
+# Subtest: OAL §8.8: param.x, return, fragments, dan operasi anti-clash getter JVM
+ok 80 - OAL §8.8: param.x, return, fragments, dan operasi anti-clash getter JVM
+  ---
+  duration_ms: 3.0542
+  ...
+# Subtest: OAL §8.8: statement Unsupported menjadi komentar + W003
+ok 81 - OAL §8.8: statement Unsupported menjadi komentar + W003
+  ---
+  duration_ms: 1.2622
+  ...
+# Subtest: OAL §8.9: demo main() menjalankan create/set/relate/note/send/run
+ok 82 - OAL §8.9: demo main() menjalankan create/set/relate/note/send/run
+  ---
+  duration_ms: 231.4678
+  ...
+# Subtest: OAL §8.8: fragments menyimpan OAL asli dan Kotlin per state
+ok 83 - OAL §8.8: fragments menyimpan OAL asli dan Kotlin per state
+  ---
+  duration_ms: 125.4081
+  ...
+# Subtest: expected: pos.json → pos.txt
+ok 84 - expected: pos.json → pos.txt
+  ---
+  duration_ms: 99.3408
+  ...
+# Subtest: expected: vending_machine.json → vending_machine.txt
+ok 85 - expected: vending_machine.json → vending_machine.txt
+  ---
+  duration_ms: 215.1139
+  ...
+# Subtest: expected: tema_kelompok.json → tema_kelompok.txt
+ok 86 - expected: tema_kelompok.json → tema_kelompok.txt
+  ---
+  duration_ms: 57.9182
+  ...
+# Subtest: expected: pos.json tetap 25/6/8/5 (jangan diubah tanpa bukti)
+ok 87 - expected: pos.json tetap 25/6/8/5 (jangan diubah tanpa bukti)
+  ---
+  duration_ms: 22.6
+  ...
+# Subtest: naming: keyword keras Kotlin diberi backtick (W005)
+ok 88 - naming: keyword keras Kotlin diberi backtick (W005)
+  ---
+  duration_ms: 1.5038
+  ...
+# Subtest: naming: karakter tidak sah disanitasi (V011)
+ok 89 - naming: karakter tidak sah disanitasi (V011)
+  ---
+  duration_ms: 0.2493
+  ...
+# Subtest: naming: kapitalisasi awal
+ok 90 - naming: kapitalisasi awal
+  ---
+  duration_ms: 0.4783
+  ...
+# Subtest: naming: multiplisitas banyak
+ok 91 - naming: multiplisitas banyak
+  ---
+  duration_ms: 0.7382
+  ...
+# Subtest: naming: tipe data JSON → Kotlin, inst_ref lewat KL/nama
+ok 92 - naming: tipe data JSON → Kotlin, inst_ref lewat KL/nama
+  ---
+  duration_ms: 1.409
+  ...
+# Subtest: naming: default tipe hasil bridge
+ok 93 - naming: default tipe hasil bridge
+  ---
+  duration_ms: 0.2676
+  ...
+# Subtest: runtime: berisi interface dan Engine sesuai spec §8.2
+ok 94 - runtime: berisi interface dan Engine sesuai spec §8.2
+  ---
+  duration_ms: 0.3666
+  ...
+# Subtest: runtime: writeRuntime menulis tanpa indentasi tambahan
+ok 95 - runtime: writeRuntime menulis tanpa indentasi tambahan
+  ---
+  duration_ms: 0.3594
+  ...
+# Subtest: Kotlin golden: pos.kt identik
+ok 96 - Kotlin golden: pos.kt identik
+  ---
+  duration_ms: 97.9311
+  ...
+# Subtest: Kotlin golden: vending_machine.kt identik
+ok 97 - Kotlin golden: vending_machine.kt identik
+  ---
+  duration_ms: 210.4127
+  ...
+# Subtest: Kotlin golden: tema_kelompok.kt identik
+ok 98 - Kotlin golden: tema_kelompok.kt identik
+  ---
+  duration_ms: 79.2969
+  ...
+# Subtest: Kotlin: deterministik (dua kali identik)
+ok 99 - Kotlin: deterministik (dua kali identik)
+  ---
+  duration_ms: 419.6898
+  ...
+# Subtest: Kotlin: header tanpa tanggal/waktu dan import hanya yang dipakai
+ok 100 - Kotlin: header tanpa tanggal/waktu dan import hanya yang dipakai
+  ---
+  duration_ms: 112.4454
+  ...
+# Subtest: Kotlin: active/passive/external menghasilkan bentuk yang tepat
+ok 101 - Kotlin: active/passive/external menghasilkan bentuk yang tepat
+  ---
+  duration_ms: 1.2585
+  ...
+# Subtest: Kotlin: keyword keras Kotlin diberi backtick (W005)
+ok 102 - Kotlin: keyword keras Kotlin diberi backtick (W005)
+  ---
+  duration_ms: 0.9773
+  ...
+# Subtest: Kotlin: navigasi dua arah dan nama bentrok diberi id relasi
+ok 103 - Kotlin: navigasi dua arah dan nama bentrok diberi id relasi
+  ---
+  duration_ms: 2.3453
+  ...
+# Subtest: Kotlin: bridge terdeklarasi memakai tipe deklarasi
+ok 104 - Kotlin: bridge terdeklarasi memakai tipe deklarasi
+  ---
+  duration_ms: 1.5061
+  ...
+# Subtest: Kotlin: bridge tak terdeklarasi memakai arg0 dan Any?
+ok 105 - Kotlin: bridge tak terdeklarasi memakai arg0 dan Any?
+  ---
+  duration_ms: 1.0227
+  ...
+# Subtest: Kotlin: main tanpa demo membuat satu instance tiap active class
+ok 106 - Kotlin: main tanpa demo membuat satu instance tiap active class
+  ---
+  duration_ms: 0.8212
+  ...
+# Subtest: Kotlin: error O/T tidak menghasilkan Kotlin (spec §4)
+ok 107 - Kotlin: error O/T tidak menghasilkan Kotlin (spec §4)
+  ---
+  duration_ms: 0.739
+  ...
+# Subtest: lexer: token assign dengan line/col yang benar
+ok 108 - lexer: token assign dengan line/col yang benar
+  ---
+  duration_ms: 4.3473
+  ...
+# Subtest: lexer: keyword vs identifier vs CurrentTime
+ok 109 - lexer: keyword vs identifier vs CurrentTime
+  ---
+  duration_ms: 0.3518
+  ...
+# Subtest: lexer: angka INT/REAL dan satuan waktu tetap IDENT
+ok 110 - lexer: angka INT/REAL dan satuan waktu tetap IDENT
+  ---
+  duration_ms: 0.1857
+  ...
+# Subtest: lexer: string escape \\" \\\\ \\n
+ok 111 - lexer: string escape \\" \\\\ \\n
+  ---
+  duration_ms: 0.2262
+  ...
+# Subtest: lexer: komentar // dan /* */ dilewati, baris bertambah
+ok 112 - lexer: komentar // dan /* */ dilewati, baris bertambah
+  ---
+  duration_ms: 0.2131
+  ...
+# Subtest: lexer: simbol dua karakter dikenali lebih dulu
+ok 113 - lexer: simbol dua karakter dikenali lebih dulu
+  ---
+  duration_ms: 0.2084
+  ...
+# Subtest: lexer: O002 karakter ilegal, tanpa crash
+ok 114 - lexer: O002 karakter ilegal, tanpa crash
+  ---
+  duration_ms: 0.4932
+  ...
+# Subtest: lexer: O002 string tidak tertutup
+ok 115 - lexer: O002 string tidak tertutup
+  ---
+  duration_ms: 0.2958
+  ...
+# Subtest: lexer: O002 komentar blok tidak tertutup
+ok 116 - lexer: O002 komentar blok tidak tertutup
+  ---
+  duration_ms: 0.5811
+  ...
+# Subtest: lexer: teks kosong hanya menghasilkan EOF
+ok 117 - lexer: teks kosong hanya menghasilkan EOF
+  ---
+  duration_ms: 0.5239
+  ...
+# Subtest: negatif: minimal 6 kasus pertama T1 tersedia
+ok 118 - negatif: minimal 6 kasus pertama T1 tersedia
+  ---
+  duration_ms: 1.7511
+  ...
+# Subtest: negatif: o001-unrelate-navigasi.json
+ok 119 - negatif: o001-unrelate-navigasi.json
+  ---
+  duration_ms: 19.2461
+  ...
+# Subtest: negatif: t003-atribut-salah.json
+ok 120 - negatif: t003-atribut-salah.json
+  ---
+  duration_ms: 4.757
+  ...
+# Subtest: negatif: t004-relasi-tanpa-pemegang.json
+ok 121 - negatif: t004-relasi-tanpa-pemegang.json
+  ---
+  duration_ms: 6.4565
+  ...
+# Subtest: negatif: t006-argumen-generate.json
+ok 122 - negatif: t006-argumen-generate.json
+  ---
+  duration_ms: 5.2654
+  ...
+# Subtest: negatif: t010-rcvd-evt-state-awal.json
+ok 123 - negatif: t010-rcvd-evt-state-awal.json
+  ---
+  duration_ms: 3.1837
+  ...
+# Subtest: negatif: t011-relate-beda-class.json
+ok 124 - negatif: t011-relate-beda-class.json
+  ---
+  duration_ms: 9.0436
+  ...
+# Subtest: negatif: v001-json-rusak.json
+ok 125 - negatif: v001-json-rusak.json
+  ---
+  duration_ms: 2.5585
+  ...
+# Subtest: negatif: v004-tipe-tidak-dikenal.json
+ok 126 - negatif: v004-tipe-tidak-dikenal.json
+  ---
+  duration_ms: 3.4322
+  ...
+# Subtest: negatif: v005-target-tanpa-naming.json
+ok 127 - negatif: v005-target-tanpa-naming.json
+  ---
+  duration_ms: 3.4712
+  ...
+# Subtest: negatif: v006-relasi-tanpa-pemegang.json
+ok 128 - negatif: v006-relasi-tanpa-pemegang.json
+  ---
+  duration_ms: 5.2308
+  ...
+# Subtest: negatif: v007-event-pada-passive.json
+ok 129 - negatif: v007-event-pada-passive.json
+  ---
+  duration_ms: 3.0858
+  ...
+# Subtest: negatif: v008-transisi-tujuan-tidak-ada.json
+ok 130 - negatif: v008-transisi-tujuan-tidak-ada.json
+  ---
+  duration_ms: 3.5709
+  ...
+# Subtest: normalize: kind class, state awal, transisi, event
+ok 131 - normalize: kind class, state awal, transisi, event
+  ---
+  duration_ms: 4.6406
+  ...
+# Subtest: normalize: klasifikasi operasi §8.5 (body/wrapper/stub/todo)
+ok 132 - normalize: klasifikasi operasi §8.5 (body/wrapper/stub/todo)
+  ---
+  duration_ms: 1.641
+  ...
+# Subtest: normalize: relasi R1 — pemegang, target, multiplisitas, role
+ok 133 - normalize: relasi R1 — pemegang, target, multiplisitas, role
+  ---
+  duration_ms: 0.9879
+  ...
+# Subtest: normalize: atribut — tipe Kotlin, default, referential nullable
+ok 134 - normalize: atribut — tipe Kotlin, default, referential nullable
+  ---
+  duration_ms: 0.5049
+  ...
+# Subtest: W001: event tanpa tujuan disebut per state
+ok 135 - W001: event tanpa tujuan disebut per state
+  ---
+  duration_ms: 0.6287
+  ...
+# Subtest: W002: hitung wrapper/stub/TODO; external class tidak dihitung
+ok 136 - W002: hitung wrapper/stub/TODO; external class tidak dihitung
+  ---
+  duration_ms: 1.3771
+  ...
+# Subtest: W006: state tidak terjangkau (hanya bila ada transisi bertujuan)
+ok 137 - W006: state tidak terjangkau (hanya bila ada transisi bertujuan)
+  ---
+  duration_ms: 0.6722
+  ...
+# Subtest: W007: event terdefinisi tetapi tidak dipakai state
+ok 138 - W007: event terdefinisi tetapi tidak dipakai state
+  ---
+  duration_ms: 1.5605
+  ...
+# Subtest: kutipKotlin: escape $, kutip, dan newline
+ok 139 - kutipKotlin: escape $, kutip, dan newline
+  ---
+  duration_ms: 0.6331
+  ...
+# Subtest: normalize: deterministik (dua kali → identik)
+ok 140 - normalize: deterministik (dua kali → identik)
+  ---
+  duration_ms: 1.0052
+  ...
+# Subtest: pos.json: 9 class (7 aktif, 2 pasif), 7 relasi, 25/6/8/5 (spec §12)
+ok 141 - pos.json: 9 class (7 aktif, 2 pasif), 7 relasi, 25/6/8/5 (spec §12)
+  ---
+  duration_ms: 2.5635
+  ...
+# Subtest: vending_machine.json: 8 class (3 eksternal), 4 relasi, 6 state, 0 W001
+ok 142 - vending_machine.json: 8 class (3 eksternal), 4 relasi, 6 state, 0 W001
+  ---
+  duration_ms: 2.7943
+  ...
+# Subtest: tema_kelompok.json: 0 peringatan (target G2 manusia)
+ok 143 - tema_kelompok.json: 0 peringatan (target G2 manusia)
+  ---
+  duration_ms: 3.5786
+  ...
+# Subtest: OAL pos: semua action ter-parse, 19 AST
+ok 144 - OAL pos: semua action ter-parse, 19 AST
+  ---
+  duration_ms: 115.617
+  ...
+# Subtest: OAL vending_machine: semua action ter-parse, 12 AST
+ok 145 - OAL vending_machine: semua action ter-parse, 12 AST
+  ---
+  duration_ms: 200.5541
+  ...
+# Subtest: OAL tema_kelompok: semua action ter-parse, 20 AST
+ok 146 - OAL tema_kelompok: semua action ter-parse, 20 AST
+  ---
+  duration_ms: 76.9263
+  ...
+# Subtest: OAL golden: Transaction.state.Open identik dengan tests/golden/oal-transaction-open.json
+ok 147 - OAL golden: Transaction.state.Open identik dengan tests/golden/oal-transaction-open.json
+  ---
+  duration_ms: 25.0821
+  ...
+# Subtest: parser: assign dengan dan tanpa keyword
+ok 148 - parser: assign dengan dan tanpa keyword
+  ---
+  duration_ms: 6.8937
+  ...
+# Subtest: parser: create dan delete object instance
+ok 149 - parser: create dan delete object instance
+  ---
+  duration_ms: 0.777
+  ...
+# Subtest: parser: select from instances + where memakai nama variabel
+ok 150 - parser: select from instances + where memakai nama variabel
+  ---
+  duration_ms: 0.7058
+  ...
+# Subtest: parser: select related menerima dua urutan hop dan rantai hop
+ok 151 - parser: select related menerima dua urutan hop dan rantai hop
+  ---
+  duration_ms: 0.9368
+  ...
+# Subtest: parser: relate dan unrelate hanya IDENT
+ok 152 - parser: relate dan unrelate hanya IDENT
+  ---
+  duration_ms: 0.8639
+  ...
+# Subtest: parser: generate dengan/tanpa label dan argumen
+ok 153 - parser: generate dengan/tanpa label dan argumen
+  ---
+  duration_ms: 1.7863
+  ...
+# Subtest: parser: if / elif / else / end if
+ok 154 - parser: if / elif / else / end if
+  ---
+  duration_ms: 0.7215
+  ...
+# Subtest: parser: for each / end for
+ok 155 - parser: for each / end for
+  ---
+  duration_ms: 0.3695
+  ...
+# Subtest: parser: return dengan dan tanpa nilai
+ok 156 - parser: return dengan dan tanpa nilai
+  ---
+  duration_ms: 0.6321
+  ...
+# Subtest: parser: call statement bridge dan instance
+ok 157 - parser: call statement bridge dan instance
+  ---
+  duration_ms: 0.8679
+  ...
+# Subtest: parser: presedensi 1 + 2 * 3 dan not a == b
+ok 158 - parser: presedensi 1 + 2 * 3 dan not a == b
+  ---
+  duration_ms: 0.6634
+  ...
+# Subtest: parser: Duration, CurrentTime, Test, EvtParam, OpParam
+ok 159 - parser: Duration, CurrentTime, Test, EvtParam, OpParam
+  ---
+  duration_ms: 0.4573
+  ...
+# Subtest: parser: named args boleh dikenali; pencampuran dibiarkan untuk T006
+ok 160 - parser: named args boleh dikenali; pencampuran dibiarkan untuk T006
+  ---
+  duration_ms: 0.1963
+  ...
+# Subtest: parser: Unsupported while / break / continue / transform / send / create event instance
+ok 161 - parser: Unsupported while / break / continue / transform / send / create event instance
+  ---
+  duration_ms: 0.4746
+  ...
+# Subtest: parser: action komentar saja menghasilkan statements kosong
+ok 162 - parser: action komentar saja menghasilkan statements kosong
+  ---
+  duration_ms: 0.127
+  ...
+# Subtest: parser: O001 menyebut baris/kolom dan yang diharapkan
+ok 163 - parser: O001 menyebut baris/kolom dan yang diharapkan
+  ---
+  duration_ms: 0.5334
+  ...
+# Subtest: parser: unrelate dengan navigasi ditolak dengan pesan spesifik
+ok 164 - parser: unrelate dengan navigasi ditolak dengan pesan spesifik
+  ---
+  duration_ms: 0.1931
+  ...
+# Subtest: parser: while tanpa end while adalah O001, bukan Unsupported
+ok 165 - parser: while tanpa end while adalah O001, bukan Unsupported
+  ---
+  duration_ms: 0.158
+  ...
+# Subtest: parser: O002 lexer diteruskan tanpa parse
+ok 166 - parser: O002 lexer diteruskan tanpa parse
+  ---
+  duration_ms: 0.1843
+  ...
+# Subtest: parser: pos setiap statement mengikuti token awal
+ok 167 - parser: pos setiap statement mengikuti token awal
+  ---
+  duration_ms: 0.1499
+  ...
+# Subtest: parseSignature: tanpa parameter dan tanpa tipe kembali
+ok 168 - parseSignature: tanpa parameter dan tanpa tipe kembali
+  ---
+  duration_ms: 2.0966
+  ...
+# Subtest: parseSignature: parameter dan tipe kembali
+ok 169 - parseSignature: parameter dan tipe kembali
+  ---
+  duration_ms: 0.7772
+  ...
+# Subtest: parseSignature: tipe inst_ref<X> dan spasi berlebih
+ok 170 - parseSignature: tipe inst_ref<X> dan spasi berlebih
+  ---
+  duration_ms: 1.6938
+  ...
+# Subtest: parseSignature: bentuk salah → null
+ok 171 - parseSignature: bentuk salah → null
+  ---
+  duration_ms: 0.287
+  ...
+# Subtest: parseParam/parseParams: bentuk "nama: tipe"
+ok 172 - parseParam/parseParams: bentuk "nama: tipe"
+  ---
+  duration_ms: 0.4658
+  ...
+# Subtest: sameParams: nama dan tipe harus sama, urut
+ok 173 - sameParams: nama dan tipe harus sama, urut
+  ---
+  duration_ms: 0.2553
+  ...
+# Subtest: state chart: satu diagram per active class, judul state, dan penanda awal
+ok 174 - state chart: satu diagram per active class, judul state, dan penanda awal
+  ---
+  duration_ms: 10.4275
+  ...
+# Subtest: state chart: panah transisi berlabel ID:nama, self-loop, dan event tanpa tujuan
+ok 175 - state chart: panah transisi berlabel ID:nama, self-loop, dan event tanpa tujuan
+  ---
+  duration_ms: 2.1766
+  ...
+# Subtest: state chart: tinggi kotak sebanding jumlah baris OAL
+ok 176 - state chart: tinggi kotak sebanding jumlah baris OAL
+  ---
+  duration_ms: 4.3801
+  ...
+# Subtest: state chart: kotak state tidak tumpang tindih
+ok 177 - state chart: kotak state tidak tumpang tindih
+  ---
+  duration_ms: 2.3556
+  ...
+# Subtest: state chart vending: transisi dan label event ID:nama tercermin
+ok 178 - state chart vending: transisi dan label event ID:nama tercermin
+  ---
+  duration_ms: 194.0486
+  ...
+# Subtest: state chart tiga fixture: segmen siku-siku, tidak menembus kotak, label aman
+ok 179 - state chart tiga fixture: segmen siku-siku, tidak menembus kotak, label aman
+  ---
+  duration_ms: 155.5021
+  ...
+# Subtest: levenshtein: jarak dasar
+ok 180 - levenshtein: jarak dasar
+  ---
+  duration_ms: 1.3318
+  ...
+# Subtest: suggestName: ejaan mirip ditemukan tanpa peduli huruf besar/kecil
+ok 181 - suggestName: ejaan mirip ditemukan tanpa peduli huruf besar/kecil
+  ---
+  duration_ms: 0.3073
+  ...
+# Subtest: suggestName: jarak > 2 tidak disarankan
+ok 182 - suggestName: jarak > 2 tidak disarankan
+  ---
+  duration_ms: 0.1659
+  ...
+# Subtest: suggestName: seri jarak memilih kandidat pertama (deterministik)
+ok 183 - suggestName: seri jarak memilih kandidat pertama (deterministik)
+  ---
+  duration_ms: 1.0928
+  ...
+# Subtest: withSuggestion: potongan pesan siap tempel
+ok 184 - withSuggestion: potongan pesan siap tempel
+  ---
+  duration_ms: 0.232
+  ...
+# Subtest: types: ref/set dan pembacaannya
+ok 185 - types: ref/set dan pembacaannya
+  ---
+  duration_ms: 9.2813
+  ...
+# Subtest: types: fromDataType memetakan tipe JSON yang dikenal
+ok 186 - types: fromDataType memetakan tipe JSON yang dikenal
+  ---
+  duration_ms: 2.382
+  ...
+# Subtest: types: fromDataType tidak menebak tipe di luar spec
+ok 187 - types: fromDataType tidak menebak tipe di luar spec
+  ---
+  duration_ms: 0.4981
+  ...
+# Subtest: types: integer → real boleh, id/string tidak saling
+ok 188 - types: integer → real boleh, id/string tidak saling
+  ---
+  duration_ms: 0.2467
+  ...
+# Subtest: types: unknown kompatibel dua arah (hindari error beruntun)
+ok 189 - types: unknown kompatibel dua arah (hindari error beruntun)
+  ---
+  duration_ms: 0.174
+  ...
+# Subtest: types: operator aritmetika dan promosi numerik
+ok 190 - types: operator aritmetika dan promosi numerik
+  ---
+  duration_ms: 0.3311
+  ...
+# Subtest: types: perbandingan dan logika menghasilkan boolean
+ok 191 - types: perbandingan dan logika menghasilkan boolean
+  ---
+  duration_ms: 0.272
+  ...
+# Subtest: types: unknown pada operator tidak menimbulkan error
+ok 192 - types: unknown pada operator tidak menimbulkan error
+  ---
+  duration_ms: 0.6367
+  ...
+# Subtest: types: unary not dan minus
+ok 193 - types: unary not dan minus
+  ---
+  duration_ms: 0.745
+  ...
+# Subtest: types: tipe Kotlin untuk hoisting
+ok 194 - types: tipe Kotlin untuk hoisting
+  ---
+  duration_ms: 1.0143
+  ...
+# Subtest: validate: model sehat tanpa diagnostik
+ok 195 - validate: model sehat tanpa diagnostik
+  ---
+  duration_ms: 4.8343
+  ...
+# Subtest: V002: field wajib hilang → structureOk false
+ok 196 - V002: field wajib hilang → structureOk false
+  ---
+  duration_ms: 0.4097
+  ...
+# Subtest: V003: class_name duplikat (tidak peka huruf besar/kecil)
+ok 197 - V003: class_name duplikat (tidak peka huruf besar/kecil)
+  ---
+  duration_ms: 0.7089
+  ...
+# Subtest: V003: nama yang dicadangkan runtime
+ok 198 - V003: nama yang dicadangkan runtime
+  ---
+  duration_ms: 1.9546
+  ...
+# Subtest: V004: data_type tidak dikenal + saran
+ok 199 - V004: data_type tidak dikenal + saran
+  ---
+  duration_ms: 0.8514
+  ...
+# Subtest: V004: inst_ref<X> menunjuk class yang tidak ada
+ok 200 - V004: inst_ref<X> menunjuk class yang tidak ada
+  ---
+  duration_ms: 0.5305
+  ...
+# Subtest: V005: class target tanpa naming_attribute
+ok 201 - V005: class target tanpa naming_attribute
+  ---
+  duration_ms: 0.3621
+  ...
+# Subtest: V006: relasi tanpa pemegang
+ok 202 - V006: relasi tanpa pemegang
+  ---
+  duration_ms: 0.2446
+  ...
+# Subtest: V006: multiplisitas tidak dikenal
+ok 203 - V006: multiplisitas tidak dikenal
+  ---
+  duration_ms: 0.6192
+  ...
+# Subtest: V007: event pada passive class
+ok 204 - V007: event pada passive class
+  ---
+  duration_ms: 1.1249
+  ...
+# Subtest: V007: parameter event bukan "nama: tipe"
+ok 205 - V007: parameter event bukan "nama: tipe"
+  ---
+  duration_ms: 0.869
+  ...
+# Subtest: V008: tujuan transisi bukan state
+ok 206 - V008: tujuan transisi bukan state
+  ---
+  duration_ms: 0.7301
+  ...
+# Subtest: V008: event state_event tidak terdefinisi
+ok 207 - V008: event state_event tidak terdefinisi
+  ---
+  duration_ms: 0.296
+  ...
+# Subtest: V009: event sama di satu state dengan tujuan berbeda
+ok 208 - V009: event sama di satu state dengan tujuan berbeda
+  ---
+  duration_ms: 0.2842
+  ...
+# Subtest: V010: demo membuat class yang tidak ada
+ok 209 - V010: demo membuat class yang tidak ada
+  ---
+  duration_ms: 0.6298
+  ...
+# Subtest: V010: argumen send salah nama
+ok 210 - V010: argumen send salah nama
+  ---
+  duration_ms: 0.95
+  ...
+# Subtest: V011: nama kosong tidak bisa jadi identifier Kotlin
+ok 211 - V011: nama kosong tidak bisa jadi identifier Kotlin
+  ---
+  duration_ms: 0.2577
+  ...
+# Subtest: W004: relasi non-binary dilewati
+ok 212 - W004: relasi non-binary dilewati
+  ---
+  duration_ms: 0.245
+  ...
+# Subtest: W005: identifier keyword keras Kotlin
+ok 213 - W005: identifier keyword keras Kotlin
+  ---
+  duration_ms: 0.1844
+  ...
+# Subtest: fixture pos.json: valid tanpa diagnostik
+ok 214 - fixture pos.json: valid tanpa diagnostik
+  ---
+  duration_ms: 4.1809
+  ...
+# Subtest: fixture vending_machine.json: valid tanpa diagnostik
+ok 215 - fixture vending_machine.json: valid tanpa diagnostik
+  ---
+  duration_ms: 2.8303
+  ...
+# Subtest: fixture tema_kelompok.json: valid tanpa diagnostik
+ok 216 - fixture tema_kelompok.json: valid tanpa diagnostik
+  ---
+  duration_ms: 1.9446
+  ...
+# Subtest: Writer: empat spasi per level indentasi
+ok 217 - Writer: empat spasi per level indentasi
+  ---
+  duration_ms: 1.2614
+  ...
+# Subtest: Writer: baris kosong tidak ikut terinden (tanpa spasi menggantung)
+ok 218 - Writer: baris kosong tidak ikut terinden (tanpa spasi menggantung)
+  ---
+  duration_ms: 0.3042
+  ...
+# Subtest: Writer: level kembali ke awal meski callback melempar error
+ok 219 - Writer: level kembali ke awal meski callback melempar error
+  ---
+  duration_ms: 1.0139
+  ...
+# Subtest: Writer: block menulis kurung buka, isi, dan kurung tutup
+ok 220 - Writer: block menulis kurung buka, isi, dan kurung tutup
+  ---
+  duration_ms: 0.3801
+  ...
+1..220
+# tests 220
+# suites 0
+# pass 220
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2206.0561
