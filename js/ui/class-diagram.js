@@ -36,11 +36,34 @@ function gambarBox(induk, box) {
     'data-kind': box.kind,
     'data-associative': box.associative ? 'true' : null,
   })
-  const kelas = box.external ? 'box-external' : box.active ? 'box-active' : 'box-passive'
+  const kelas = box.kind === 'enum'
+    ? 'box-enum'
+    : box.external ? 'box-external' : box.active ? 'box-active' : 'box-passive'
   const kelasBox = box.associative ? `${kelas} box-associative` : kelas
   grup.appendChild(svgEl('rect', {
     x: 0, y: 0, width: box.width, height: box.height, rx: 5, class: kelasBox,
   }))
+  if (box.kind === 'enum') {
+    grup.appendChild(teksSvg({
+      x: box.width / 2,
+      y: box.layout.stereotypeBaseline,
+      'text-anchor': 'middle',
+    }, box.stereotype, 'class-stereotype'))
+    grup.appendChild(teksSvg({
+      x: box.width / 2,
+      y: box.layout.titleBaseline,
+      'text-anchor': 'middle',
+      'font-weight': 'bold',
+    }, box.name))
+    grup.appendChild(svgEl('line', {
+      x1: 3, y1: box.layout.divider1, x2: box.width - 3, y2: box.layout.divider1, class: 'divider',
+    }))
+    box.sections.values.forEach((nilai, i) => {
+      grup.appendChild(teksSvg({ x: 10, y: box.layout.valueBaselines[i] }, nilai.text, 'section-item'))
+    })
+    induk.appendChild(grup)
+    return grup
+  }
   grup.appendChild(teksSvg({ x: 10, y: box.layout.titleBaseline, 'font-weight': 'bold' }, box.name))
   grup.appendChild(teksSvg({
     x: box.width - 10,

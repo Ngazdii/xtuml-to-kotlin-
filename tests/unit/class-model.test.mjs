@@ -205,6 +205,30 @@ test('T6.1 external entity tanpa relasi tidak digambar, class internal tetap tam
   assert.equal(ext[0].stereotype, '«external»')
 })
 
+test('T6.1 enum tampil sebagai kotak «enumeration» berisi nilai', () => {
+  const mentah = modelMini()
+  mentah.enums = [{
+    enum_id: 'E1',
+    enum_name: 'StatusPesanan',
+    values: ['MenungguPembayaran', 'Diproses', 'Dikirim', 'Selesai'],
+  }]
+  const d = buildClassModel(modelDari(mentah))
+  const kotak = d.boxes.find((b) => b.name === 'StatusPesanan')
+  assert.ok(kotak, 'kotak enum tidak ada')
+  assert.equal(kotak.kind, 'enum')
+  assert.equal(kotak.stereotype, '«enumeration»')
+  assert.equal(kotak.external, false)
+  assert.equal(kotak.meta, null)
+  assert.deepEqual(
+    kotak.sections.values.map((v) => v.text),
+    ['MenungguPembayaran', 'Diproses', 'Dikirim', 'Selesai'],
+  )
+  assert.equal(d.boxes.filter((b) => b.kind === 'enum').length, 1)
+  assert.equal(d.edges.some((e) => e.from === 'StatusPesanan' || e.to === 'StatusPesanan'), false)
+  assert.ok(d.legend.items.some((i) => i.text === '«enumeration»'))
+  cekInvarian(d, 'enum')
+})
+
 test('T6.1 relasi ortogonal, label terpisah, dan reflexive loop', () => {
   const d = buildClassModel(modelDari(modelMini()))
   const r1 = d.edges.find((e) => e.id === 'R1')
