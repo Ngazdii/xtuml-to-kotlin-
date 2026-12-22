@@ -306,6 +306,8 @@ body {
 .svg-diagram .label-relasi { font-weight: 600; }
 .svg-diagram .legend { font-size: 10px; fill: var(--teks-redup); }
 .svg-diagram .marker { fill: var(--aksen); }
+.svg-diagram .marker-line { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.svg-diagram .marker-generalization { fill: var(--permukaan-2); stroke: var(--edge); stroke-width: 1.2; }
 .svg-diagram [data-draggable] { cursor: grab; }
 .svg-diagram [data-draggable].menyeret { cursor: grabbing; opacity: 0.85; }
 .drag-hint { color: var(--teks-redup); font-size: 12px; }

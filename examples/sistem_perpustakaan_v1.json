@@ -1,0 +1,1337 @@
+{
+  "type": "subsystem",
+  "sub_id": "library1",
+  "sub_name": "library_loan_management",
+  "enums": [
+    {
+      "enum_id": "E1",
+      "enum_name": "MemberStatus",
+      "values": [
+        "Active",
+        "Suspended"
+      ]
+    },
+    {
+      "enum_id": "E2",
+      "enum_name": "CopyStatus",
+      "values": [
+        "Available",
+        "OnLoan",
+        "Lost"
+      ]
+    },
+    {
+      "enum_id": "E3",
+      "enum_name": "LoanStatus",
+      "values": [
+        "Borrowed",
+        "Renewed",
+        "Overdue",
+        "Returned",
+        "Lost"
+      ]
+    },
+    {
+      "enum_id": "E4",
+      "enum_name": "FineStatus",
+      "values": [
+        "Unpaid",
+        "Paid"
+      ]
+    }
+  ],
+  "model": [
+    {
+      "type": "class",
+      "class_id": "1",
+      "class_name": "Member",
+      "KL": "MBR",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "memberId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "memberCode",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "name",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "MemberStatus",
+          "default_value": "MemberStatus::Active"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "maxLoans",
+          "data_type": "integer",
+          "default_value": 3
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "loanDays",
+          "data_type": "integer",
+          "default_value": 7
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "finePerDay",
+          "data_type": "integer",
+          "default_value": 1000
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "fineLimit",
+          "data_type": "integer",
+          "default_value": 50000
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "memberId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "memberCode"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "unpaidTotal(): integer",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nassign sum = 0;\nfor each loan in loans\n  select one fine related by loan->FIN[R4];\n  if (not_empty fine)\n    if (fine.status == FineStatus::Unpaid)\n      assign sum = sum + fine.amount;\n    end if;\n  end if;\nend for;\nreturn sum;"
+        },
+        {
+          "signature": "activeLoanCount(): integer",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nassign n = 0;\nfor each loan in loans\n  assign open = loan.isOpen();\n  if (open)\n    assign n = n + 1;\n  end if;\nend for;\nreturn n;"
+        },
+        {
+          "signature": "borrow(copyId: unique_id, today: integer)",
+          "scope": "instance",
+          "action": "if (self.status != MemberStatus::Active)\n  LOG::LogInfo(message: \"Member is suspended, cannot borrow\");\n  return;\nend if;\nselect any copy from instances of CPY where (selected.copyId == param.copyId);\nif (empty copy)\n  LOG::LogFailure(message: \"Copy not found\");\n  return;\nend if;\nif (copy.status != CopyStatus::Available)\n  LOG::LogInfo(message: \"Copy is not available\");\n  return;\nend if;\nselect one ttl related by copy->TTL[R3];\nif (empty ttl)\n  LOG::LogFailure(message: \"Copy has no title\");\n  return;\nend if;\nif (ttl.isReferenceOnly)\n  LOG::LogInfo(message: \"Reference-only title cannot be borrowed\");\n  return;\nend if;\nassign held = self.activeLoanCount();\nif (held >= self.maxLoans)\n  LOG::LogInfo(message: \"Loan limit reached\");\n  return;\nend if;\ncreate object instance loan of LON;\nrelate self to loan across R1;\nrelate copy to loan across R2;\nassign loan.status = LoanStatus::Borrowed;\nassign loan.borrowedDay = param.today;\nassign loan.dueDay = param.today + self.loanDays;\ngenerate CPY1:Lend() to copy;\nselect any res related by self->RSV[R5] where (selected.titleId == ttl.titleId);\nif (not_empty res)\n  unrelate self from ttl across R5 using res;\n  delete object instance res;\nend if;"
+        },
+        {
+          "signature": "reserve(titleId: unique_id)",
+          "scope": "instance",
+          "action": "if (self.status != MemberStatus::Active)\n  LOG::LogInfo(message: \"Member is suspended, cannot reserve\");\n  return;\nend if;\nselect any ttl from instances of TTL where (selected.titleId == param.titleId);\nif (empty ttl)\n  LOG::LogFailure(message: \"Title not found\");\n  return;\nend if;\nassign available = ttl.hasAvailableCopy();\nif (available)\n  LOG::LogInfo(message: \"A copy is available, borrow it instead of reserving\");\n  return;\nend if;\nselect any res related by self->RSV[R5] where (selected.titleId == param.titleId);\nif (not_empty res)\n  LOG::LogInfo(message: \"Title already reserved by this member\");\n  return;\nend if;\ncreate object instance res of RSV;\nrelate self to ttl across R5 using res;\nassign res.reservedAt = TIM::current_clock();"
+        },
+        {
+          "signature": "renewBook(copyId: unique_id, today: integer)",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nfor each loan in loans\n  if (loan.copyId == param.copyId)\n    assign open = loan.isOpen();\n    if (open)\n      if (param.today > loan.dueDay)\n        LOG::LogInfo(message: \"Overdue loan cannot be renewed\");\n      else\n        generate LON1:Renew(today: param.today) to loan;\n      end if;\n      return;\n    end if;\n  end if;\nend for;\nLOG::LogInfo(message: \"No open loan found for this copy\");"
+        },
+        {
+          "signature": "returnBook(copyId: unique_id, today: integer)",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nfor each loan in loans\n  if (loan.copyId == param.copyId)\n    assign open = loan.isOpen();\n    if (open)\n      generate LON3:CheckIn(today: param.today) to loan;\n      return;\n    end if;\n  end if;\nend for;\nLOG::LogInfo(message: \"No open loan found for this copy\");"
+        },
+        {
+          "signature": "reportLost(copyId: unique_id)",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nfor each loan in loans\n  if (loan.copyId == param.copyId)\n    assign open = loan.isOpen();\n    if (open)\n      generate LON4:ReportLost() to loan;\n      return;\n    end if;\n  end if;\nend for;\nLOG::LogInfo(message: \"No open loan found for this copy\");"
+        },
+        {
+          "signature": "checkOverdue(today: integer)",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nfor each loan in loans\n  assign open = loan.isOpen();\n  if (open)\n    if (param.today > loan.dueDay)\n      generate LON2:Expire() to loan;\n    end if;\n  end if;\nend for;"
+        },
+        {
+          "signature": "payFines()",
+          "scope": "instance",
+          "action": "select many loans related by self->LON[R1];\nfor each loan in loans\n  select one fine related by loan->FIN[R4];\n  if (not_empty fine)\n    if (fine.status == FineStatus::Unpaid)\n      generate FIN1:Pay() to fine;\n    end if;\n  end if;\nend for;"
+        }
+      ],
+      "initial_state": "Active",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Active",
+          "state_event": [
+            {
+              "event": "Suspend",
+              "to": "Suspended"
+            }
+          ],
+          "ignored_events": [
+            "Reinstate"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = MemberStatus::Active;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Suspended",
+          "state_event": [
+            {
+              "event": "Reinstate",
+              "to": "Active"
+            }
+          ],
+          "ignored_events": [
+            "Suspend"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = MemberStatus::Suspended;\nNotify::notifyMember(memberCode: self.memberCode, message: \"Account suspended: unpaid fines\");"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "2",
+      "class_name": "Student",
+      "KL": "STU",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "memberId",
+          "data_type": "unique_id",
+          "related_class_id": "1",
+          "related_class_name": "Member",
+          "relationship_id": "R6",
+          "referred_attribute": "memberId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "studentNumber",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "faculty",
+          "data_type": "string"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "memberId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "3",
+      "class_name": "Lecturer",
+      "KL": "LEC",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "memberId",
+          "data_type": "unique_id",
+          "related_class_id": "1",
+          "related_class_name": "Member",
+          "relationship_id": "R7",
+          "referred_attribute": "memberId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "employeeNumber",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "department",
+          "data_type": "string"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "memberId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "4",
+      "class_name": "Title",
+      "KL": "TTL",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "titleId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isbn",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "title",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "author",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "publishYear",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "replacementCost",
+          "data_type": "integer",
+          "default_value": 100000
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "isReferenceOnly",
+          "data_type": "boolean",
+          "default_value": false
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "titleId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "isbn"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "hasAvailableCopy(): boolean",
+          "scope": "instance",
+          "action": "select many copies related by self->CPY[R3];\nfor each copy in copies\n  if (copy.status == CopyStatus::Available)\n    return true;\n  end if;\nend for;\nreturn false;"
+        }
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "5",
+      "class_name": "BookCopy",
+      "KL": "CPY",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "copyId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "titleId",
+          "data_type": "unique_id",
+          "related_class_id": "4",
+          "related_class_name": "Title",
+          "relationship_id": "R3",
+          "referred_attribute": "titleId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "barcode",
+          "data_type": "string"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "CopyStatus",
+          "default_value": "CopyStatus::Available"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "copyId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "barcode"
+          ]
+        }
+      ],
+      "operations": [],
+      "initial_state": "Available",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Available",
+          "state_event": [
+            {
+              "event": "Lend",
+              "to": "OnLoan"
+            },
+            {
+              "event": "Lose",
+              "to": "Lost"
+            }
+          ],
+          "ignored_events": [
+            "Recover"
+          ],
+          "cant_happen_events": [
+            "GiveBack"
+          ],
+          "action": "assign self.status = CopyStatus::Available;\nselect one ttl related by self->TTL[R3];\nif (not_empty ttl)\n  select any res related by ttl->RSV[R5];\n  if (not_empty res)\n    select one mbr related by res->MBR[R5];\n    if (not_empty mbr)\n      Notify::notifyMember(memberCode: mbr.memberCode, message: \"Reserved title is available: \" + ttl.title);\n    end if;\n  end if;\nend if;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "OnLoan",
+          "state_event": [
+            {
+              "event": "GiveBack",
+              "to": "Available"
+            },
+            {
+              "event": "Lose",
+              "to": "Lost"
+            }
+          ],
+          "ignored_events": [
+            "Recover"
+          ],
+          "cant_happen_events": [
+            "Lend"
+          ],
+          "action": "assign self.status = CopyStatus::OnLoan;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Lost",
+          "state_event": [
+            {
+              "event": "Recover",
+              "to": "Available"
+            }
+          ],
+          "ignored_events": [
+            "Lose"
+          ],
+          "cant_happen_events": [
+            "Lend",
+            "GiveBack"
+          ],
+          "action": "assign self.status = CopyStatus::Lost;\nLOG::LogInfo(message: \"Copy marked lost\");"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "6",
+      "class_name": "Loan",
+      "KL": "LON",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "loanId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "memberId",
+          "data_type": "unique_id",
+          "related_class_id": "1",
+          "related_class_name": "Member",
+          "relationship_id": "R1",
+          "referred_attribute": "memberId"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "copyId",
+          "data_type": "unique_id",
+          "related_class_id": "5",
+          "related_class_name": "BookCopy",
+          "relationship_id": "R2",
+          "referred_attribute": "copyId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "borrowedDay",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "dueDay",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "returnedDay",
+          "data_type": "integer",
+          "default_value": 0
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "LoanStatus",
+          "default_value": "LoanStatus::Borrowed"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "loanId"
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "signature": "isOpen(): boolean",
+          "scope": "instance",
+          "action": "return self.status == LoanStatus::Borrowed or self.status == LoanStatus::Renewed or self.status == LoanStatus::Overdue;"
+        },
+        {
+          "signature": "issueFine(amount: integer)",
+          "scope": "instance",
+          "action": "if (param.amount <= 0)\n  return;\nend if;\nselect one existing related by self->FIN[R4];\nif (not_empty existing)\n  return;\nend if;\nselect one mbr related by self->MBR[R1];\nif (empty mbr)\n  return;\nend if;\ncreate object instance fine of FIN;\nrelate self to fine across R4;\nassign fine.amount = param.amount;\nassign fine.status = FineStatus::Unpaid;\nassign owed = mbr.unpaidTotal();\nif (owed >= mbr.fineLimit)\n  generate MBR1:Suspend() to mbr;\nend if;"
+        }
+      ],
+      "initial_state": "Borrowed",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Borrowed",
+          "state_event": [
+            {
+              "event": "Renew",
+              "to": "Renewed"
+            },
+            {
+              "event": "Expire",
+              "to": "Overdue"
+            },
+            {
+              "event": "CheckIn",
+              "to": "Returned"
+            },
+            {
+              "event": "ReportLost",
+              "to": "Lost"
+            }
+          ],
+          "ignored_events": [],
+          "cant_happen_events": [],
+          "action": "assign self.status = LoanStatus::Borrowed;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Renewed",
+          "state_event": [
+            {
+              "event": "Expire",
+              "to": "Overdue"
+            },
+            {
+              "event": "CheckIn",
+              "to": "Returned"
+            },
+            {
+              "event": "ReportLost",
+              "to": "Lost"
+            }
+          ],
+          "ignored_events": [
+            "Renew"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = LoanStatus::Renewed;\nselect one mbr related by self->MBR[R1];\nif (not_empty mbr)\n  assign self.dueDay = rcvd_evt.today + mbr.loanDays;\nend if;"
+        },
+        {
+          "state_id": "3",
+          "state_name": "Overdue",
+          "state_event": [
+            {
+              "event": "CheckIn",
+              "to": "Returned"
+            },
+            {
+              "event": "ReportLost",
+              "to": "Lost"
+            }
+          ],
+          "ignored_events": [
+            "Renew",
+            "Expire"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = LoanStatus::Overdue;\nselect one mbr related by self->MBR[R1];\nif (not_empty mbr)\n  Notify::notifyMember(memberCode: mbr.memberCode, message: \"Loan overdue\");\nend if;"
+        },
+        {
+          "state_id": "4",
+          "state_name": "Returned",
+          "state_event": [],
+          "ignored_events": [
+            "Renew",
+            "Expire",
+            "CheckIn",
+            "ReportLost"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = LoanStatus::Returned;\nassign self.returnedDay = rcvd_evt.today;\nselect one copy related by self->CPY[R2];\nif (not_empty copy)\n  generate CPY2:GiveBack() to copy;\nend if;\nselect one mbr related by self->MBR[R1];\nif (not_empty mbr)\n  assign lateDays = rcvd_evt.today - self.dueDay;\n  if (lateDays > 0)\n    self.issueFine(amount: lateDays * mbr.finePerDay);\n  end if;\nend if;"
+        },
+        {
+          "state_id": "5",
+          "state_name": "Lost",
+          "state_event": [],
+          "ignored_events": [
+            "Renew",
+            "Expire",
+            "CheckIn",
+            "ReportLost"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = LoanStatus::Lost;\nselect one copy related by self->CPY[R2];\nif (not_empty copy)\n  generate CPY3:Lose() to copy;\n  select one ttl related by copy->TTL[R3];\n  if (not_empty ttl)\n    self.issueFine(amount: ttl.replacementCost);\n  end if;\nend if;"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "7",
+      "class_name": "Reservation",
+      "KL": "RSV",
+      "is_associative": true,
+      "associative_rel": "R5",
+      "attributes": [
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "memberId",
+          "data_type": "unique_id",
+          "related_class_id": "1",
+          "related_class_name": "Member",
+          "relationship_id": "R5",
+          "referred_attribute": "memberId"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "titleId",
+          "data_type": "unique_id",
+          "related_class_id": "4",
+          "related_class_name": "Title",
+          "relationship_id": "R5",
+          "referred_attribute": "titleId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "reservedAt",
+          "data_type": "timestamp"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "memberId",
+            "titleId"
+          ]
+        }
+      ],
+      "operations": [],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "8",
+      "class_name": "Fine",
+      "KL": "FIN",
+      "attributes": [
+        {
+          "attribute_type": "naming_attribute",
+          "attribute_name": "fineId",
+          "data_type": "unique_id"
+        },
+        {
+          "attribute_type": "referential_attribute",
+          "attribute_name": "loanId",
+          "data_type": "unique_id",
+          "related_class_id": "6",
+          "related_class_name": "Loan",
+          "relationship_id": "R4",
+          "referred_attribute": "loanId"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "amount",
+          "data_type": "integer"
+        },
+        {
+          "attribute_type": "descriptive_attribute",
+          "attribute_name": "status",
+          "data_type": "FineStatus",
+          "default_value": "FineStatus::Unpaid"
+        }
+      ],
+      "identifiers": [
+        {
+          "identifier": "I1",
+          "attributes": [
+            "fineId"
+          ]
+        },
+        {
+          "identifier": "I2",
+          "attributes": [
+            "loanId"
+          ]
+        }
+      ],
+      "operations": [],
+      "initial_state": "Unpaid",
+      "states": [
+        {
+          "state_id": "1",
+          "state_name": "Unpaid",
+          "state_event": [
+            {
+              "event": "Pay",
+              "to": "Paid"
+            }
+          ],
+          "ignored_events": [],
+          "cant_happen_events": [],
+          "action": "assign self.status = FineStatus::Unpaid;"
+        },
+        {
+          "state_id": "2",
+          "state_name": "Paid",
+          "state_event": [],
+          "ignored_events": [
+            "Pay"
+          ],
+          "cant_happen_events": [],
+          "action": "assign self.status = FineStatus::Paid;\nselect one loan related by self->LON[R4];\nif (not_empty loan)\n  select one mbr related by loan->MBR[R1];\n  if (not_empty mbr)\n    assign owed = mbr.unpaidTotal();\n    if (owed < mbr.fineLimit)\n      generate MBR2:Reinstate() to mbr;\n    end if;\n  end if;\nend if;"
+        }
+      ]
+    },
+    {
+      "type": "class",
+      "class_id": "9",
+      "class_name": "Logger",
+      "KL": "LOG",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "LogInfo(message: string)",
+        "LogFailure(message: string)"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "10",
+      "class_name": "Time",
+      "KL": "TIM",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "current_clock(): timestamp"
+      ],
+      "states": []
+    },
+    {
+      "type": "class",
+      "class_id": "11",
+      "class_name": "Notifier",
+      "KL": "Notify",
+      "is_external": true,
+      "attributes": [],
+      "operations": [
+        "notifyMember(memberCode: string, message: string)"
+      ],
+      "states": []
+    }
+  ],
+  "relationships": [
+    {
+      "rel_id": "R1",
+      "type": "binary",
+      "from_class": "1",
+      "from_class_role": "makes",
+      "from_class_multiplicity": "1",
+      "to_class": "6",
+      "to_class_role": "is_made_by",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R2",
+      "type": "binary",
+      "from_class": "5",
+      "from_class_role": "is_lent_via",
+      "from_class_multiplicity": "1",
+      "to_class": "6",
+      "to_class_role": "lends",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R3",
+      "type": "binary",
+      "from_class": "4",
+      "from_class_role": "is_held_as",
+      "from_class_multiplicity": "1",
+      "to_class": "5",
+      "to_class_role": "is_copy_of",
+      "to_class_multiplicity": "0_star",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R4",
+      "type": "binary",
+      "from_class": "6",
+      "from_class_role": "incurs",
+      "from_class_multiplicity": "1",
+      "to_class": "8",
+      "to_class_role": "is_incurred_by",
+      "to_class_multiplicity": "0_1",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R5",
+      "type": "associative",
+      "from_class": "1",
+      "from_class_role": "reserves",
+      "from_class_multiplicity": "0_star",
+      "to_class": "4",
+      "to_class_role": "is_reserved_by",
+      "to_class_multiplicity": "0_star",
+      "associative_class": "7",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R6",
+      "type": "generalization",
+      "superclass": "1",
+      "subclasses": [
+        "2"
+      ],
+      "superclass_role": "is_a",
+      "subclass_role": "specializes",
+      "is_referential": true
+    },
+    {
+      "rel_id": "R7",
+      "type": "generalization",
+      "superclass": "1",
+      "subclasses": [
+        "3"
+      ],
+      "superclass_role": "is_a",
+      "subclass_role": "specializes",
+      "is_referential": true
+    }
+  ],
+  "events": [
+    {
+      "event_id": "MBR1",
+      "class_id": "1",
+      "event_name": "Suspend",
+      "parameters": []
+    },
+    {
+      "event_id": "MBR2",
+      "class_id": "1",
+      "event_name": "Reinstate",
+      "parameters": []
+    },
+    {
+      "event_id": "CPY1",
+      "class_id": "5",
+      "event_name": "Lend",
+      "parameters": []
+    },
+    {
+      "event_id": "CPY2",
+      "class_id": "5",
+      "event_name": "GiveBack",
+      "parameters": []
+    },
+    {
+      "event_id": "CPY3",
+      "class_id": "5",
+      "event_name": "Lose",
+      "parameters": []
+    },
+    {
+      "event_id": "CPY4",
+      "class_id": "5",
+      "event_name": "Recover",
+      "parameters": []
+    },
+    {
+      "event_id": "LON1",
+      "class_id": "6",
+      "event_name": "Renew",
+      "parameters": [
+        "today: integer"
+      ]
+    },
+    {
+      "event_id": "LON2",
+      "class_id": "6",
+      "event_name": "Expire",
+      "parameters": []
+    },
+    {
+      "event_id": "LON3",
+      "class_id": "6",
+      "event_name": "CheckIn",
+      "parameters": [
+        "today: integer"
+      ]
+    },
+    {
+      "event_id": "LON4",
+      "class_id": "6",
+      "event_name": "ReportLost",
+      "parameters": []
+    },
+    {
+      "event_id": "FIN1",
+      "class_id": "8",
+      "event_name": "Pay",
+      "parameters": []
+    }
+  ],
+  "demo": [
+    {
+      "op": "create",
+      "class": "Title",
+      "var": "tt1",
+      "set": {
+        "isbn": "978-602-0001-01",
+        "title": "Basis Data",
+        "author": "Silberschatz",
+        "publishYear": 2019,
+        "replacementCost": 150000,
+        "isReferenceOnly": false
+      }
+    },
+    {
+      "op": "create",
+      "class": "Title",
+      "var": "tt2",
+      "set": {
+        "isbn": "978-602-0001-02",
+        "title": "Pemrograman Berorientasi Objek",
+        "author": "Rosa",
+        "publishYear": 2021,
+        "replacementCost": 120000,
+        "isReferenceOnly": false
+      }
+    },
+    {
+      "op": "create",
+      "class": "Title",
+      "var": "tt3",
+      "set": {
+        "isbn": "978-602-0001-03",
+        "title": "Kamus Besar Bahasa Indonesia",
+        "author": "Badan Bahasa",
+        "publishYear": 2016,
+        "replacementCost": 200000,
+        "isReferenceOnly": true
+      }
+    },
+    {
+      "op": "create",
+      "class": "BookCopy",
+      "var": "c1",
+      "set": {
+        "barcode": "BC-001"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "tt1",
+      "b": "c1",
+      "rel": "R3"
+    },
+    {
+      "op": "create",
+      "class": "BookCopy",
+      "var": "c2",
+      "set": {
+        "barcode": "BC-002"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "tt1",
+      "b": "c2",
+      "rel": "R3"
+    },
+    {
+      "op": "create",
+      "class": "BookCopy",
+      "var": "c3",
+      "set": {
+        "barcode": "BC-003"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "tt2",
+      "b": "c3",
+      "rel": "R3"
+    },
+    {
+      "op": "create",
+      "class": "BookCopy",
+      "var": "c4",
+      "set": {
+        "barcode": "BC-004"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "tt3",
+      "b": "c4",
+      "rel": "R3"
+    },
+    {
+      "op": "create",
+      "class": "Member",
+      "var": "m1",
+      "set": {
+        "memberCode": "S-001",
+        "name": "Rina Putri",
+        "maxLoans": 3,
+        "loanDays": 7,
+        "finePerDay": 1000,
+        "fineLimit": 5000
+      }
+    },
+    {
+      "op": "create",
+      "class": "Student",
+      "var": "st1",
+      "set": {
+        "studentNumber": "2023001",
+        "faculty": "Teknik"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "m1",
+      "b": "st1",
+      "rel": "R6"
+    },
+    {
+      "op": "create",
+      "class": "Member",
+      "var": "m2",
+      "set": {
+        "memberCode": "L-001",
+        "name": "Budi Santoso",
+        "maxLoans": 10,
+        "loanDays": 30,
+        "finePerDay": 2000,
+        "fineLimit": 50000
+      }
+    },
+    {
+      "op": "create",
+      "class": "Lecturer",
+      "var": "lc1",
+      "set": {
+        "employeeNumber": "198001",
+        "department": "Informatika"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "m2",
+      "b": "lc1",
+      "rel": "R7"
+    },
+    {
+      "op": "create",
+      "class": "Member",
+      "var": "m3",
+      "set": {
+        "memberCode": "S-002",
+        "name": "Dewi Lestari",
+        "maxLoans": 3,
+        "loanDays": 7,
+        "finePerDay": 1000,
+        "fineLimit": 5000
+      }
+    },
+    {
+      "op": "create",
+      "class": "Student",
+      "var": "st2",
+      "set": {
+        "studentNumber": "2023002",
+        "faculty": "Ekonomi"
+      }
+    },
+    {
+      "op": "relate",
+      "a": "m3",
+      "b": "st2",
+      "rel": "R6"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 1: pinjam hari ke-1 (jatuh tempo 8), perpanjang hari ke-5 (jatuh tempo 12), kembali hari ke-10 tanpa denda"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 1
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "renewBook",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 5
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "returnBook",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 10
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 2: judul khusus referensi ditolak, tidak ada Loan baru"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c4.copyId"
+        },
+        "today": 11
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 3: reservasi, terlambat, denda 7 x 1000 = 7000 melewati batas 5000 sehingga anggota disuspend, bayar lalu aktif lagi"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 20
+      }
+    },
+    {
+      "op": "invoke",
+      "target": "m2",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c2.copyId"
+        },
+        "today": 20
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Kedua eksemplar Basis Data sedang dipinjam, m3 boleh memesan"
+    },
+    {
+      "op": "invoke",
+      "target": "m3",
+      "operation": "reserve",
+      "args": {
+        "titleId": {
+          "ref": "tt1.titleId"
+        }
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Hari ke-28: pinjaman m1 (jatuh tempo 27) ditandai Overdue"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "checkOverdue",
+      "args": {
+        "today": 28
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Dikembalikan hari ke-34: terlambat 7 hari, denda 7000, m1 Suspended, m3 diberi tahu buku tersedia"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "returnBook",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 34
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "m1 Suspended: peminjaman ditolak"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c3.copyId"
+        },
+        "today": 35
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "m1 membayar denda: kembali Active"
+    },
+    {
+      "op": "invoke",
+      "target": "m1",
+      "operation": "payFines",
+      "args": {}
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "m3 meminjam eksemplar yang dipesan: reservasi otomatis dihapus"
+    },
+    {
+      "op": "invoke",
+      "target": "m3",
+      "operation": "borrow",
+      "args": {
+        "copyId": {
+          "ref": "c1.copyId"
+        },
+        "today": 36
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "note",
+      "text": "Skenario 4: buku hilang, denda biaya pengganti 150000 melewati batas 50000, m2 Suspended, buku ditemukan, denda dibayar"
+    },
+    {
+      "op": "invoke",
+      "target": "m2",
+      "operation": "reportLost",
+      "args": {
+        "copyId": {
+          "ref": "c2.copyId"
+        }
+      }
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "send",
+      "target": "c2",
+      "event": "Recover"
+    },
+    {
+      "op": "run"
+    },
+    {
+      "op": "invoke",
+      "target": "m2",
+      "operation": "payFines",
+      "args": {}
+    },
+    {
+      "op": "run"
+    }
+  ],
+  "notes": [
+    "Studi kasus: manajemen peminjaman perpustakaan kampus (anggota, judul, eksemplar, peminjaman, reservasi, denda).",
+    "Tipe data: unique_id, integer, string, boolean, timestamp, dan enumeration bernama. Uang (denda, biaya pengganti) memakai integer rupiah penuh karena xtUML tidak punya decimal. Tanggal dimodelkan sebagai nomor hari (integer) agar logika jatuh tempo tidak bergantung pada aritmetika timestamp.",
+    "Setiap state memiliki seluruh sel event: state_event (transisi), ignored_events, atau cant_happen_events. initial_state ditandai per class. Aksi initial state tidak dijalankan saat create.",
+    "Generalisasi Member dipecah menjadi R6 (Student) dan R7 (Lecturer), satu subclass per relasi, mengikuti keterbatasan visualizer. Aturan 'satu Member hanya Student ATAU Lecturer' tidak dijamin struktur model dan dijaga oleh pembuat instance.",
+    "Keterbatasan: reservasi memakai 'select any' sehingga tidak ada jaminan urutan antrean FIFO. Pengecekan ketersediaan eksemplar bersifat sinkron terhadap atribut status, jadi dua peminjaman eksemplar yang sama tanpa event diproses di antaranya dapat lolos bersamaan.",
+    "Ekstensi di luar xtUML murni (butuh dukungan tool): identifiers, initial_state, ignored_events, cant_happen_events, scope pada operation, referred_attribute, dan operasi demo 'invoke' dengan args {ref: var.atribut}.",
+    "Atribut status pada Member/BookCopy/Loan/Fine adalah cerminan state yang disengaja untuk guard dan tampilan; sumber kebenarannya tetap state machine."
+  ]
+}
