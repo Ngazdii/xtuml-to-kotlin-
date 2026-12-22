@@ -235,6 +235,8 @@ test('T6.1 relasi ortogonal, label terpisah, dan reflexive loop', () => {
   assert.equal(r1.from, 'Alpha')
   assert.equal(r1.to, 'Beta')
   assert.equal(r1.dashed, false)
+  assert.equal(r1.arrow, 'open')
+  assert.equal(r1.arrowSide, 'end')
   assert.equal(r1.idLabel.text, 'R1')
   assert.equal(r1.fromLabel.mult.text, '1')
   assert.equal(r1.fromLabel.role.text, 'owns')

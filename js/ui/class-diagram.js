@@ -6,6 +6,7 @@ import { routeClassDiagram } from '../compiler/diagram/class-model.js'
 // Namespace bawaan SVG, dirangkai supaya tidak terbaca sebagai URL eksternal.
 const NS = 'http' + '://www.w3.org/2000/svg'
 const SNAP = 10
+let urutMarker = 0
 
 function svgEl(tag, atribut = {}) {
   const node = document.createElementNS(NS, tag)
@@ -13,6 +14,29 @@ function svgEl(tag, atribut = {}) {
     if (nilai !== null && nilai !== undefined) node.setAttribute(kunci, String(nilai))
   }
   return node
+}
+
+function defsPanah(induk) {
+  const buka = `panah-class-${++urutMarker}`
+  const segitiga = `panah-class-gen-${++urutMarker}`
+  const defs = svgEl('defs')
+  const tambah = (id, d, kelas) => {
+    const marker = svgEl('marker', {
+      id,
+      viewBox: '0 0 10 10',
+      refX: 9,
+      refY: 5,
+      markerWidth: 8,
+      markerHeight: 8,
+      orient: 'auto-start-reverse',
+    })
+    marker.appendChild(svgEl('path', { d, class: kelas }))
+    defs.appendChild(marker)
+  }
+  tambah(buka, 'M 0 0 L 10 5 L 0 10', 'marker-line')
+  tambah(segitiga, 'M 0 0 L 10 5 L 0 10 z', 'marker-generalization')
+  induk.appendChild(defs)
+  return { buka, segitiga }
 }
 
 function elemen(tag, kelas, teks) {
@@ -118,17 +142,23 @@ function gambarLabel(induk, label, kelasTeks, lembut = false) {
   }, label.text, kelasTeks))
 }
 
-function gambarEdge(induk, edge) {
+function gambarEdge(induk, edge, marker) {
   const grup = svgEl('g', {
     'data-relasi': edge.id,
     'data-from': edge.from,
     'data-to': edge.to,
     'data-associative': edge.associative ? 'true' : null,
   })
-  grup.appendChild(svgEl('path', {
+  const atributPath = {
     d: pathEdge(edge),
     class: `relasi${edge.dashed ? ' terlewati' : ''}${edge.associative ? ' asosiasi' : ''}`,
-  }))
+  }
+  if (edge.arrow && marker) {
+    const idMarker = edge.arrow === 'triangle' ? marker.segitiga : marker.buka
+    const sisi = edge.arrowSide === 'start' ? 'marker-start' : 'marker-end'
+    atributPath[sisi] = `url(#${idMarker})`
+  }
+  grup.appendChild(svgEl('path', atributPath))
   gambarLabel(grup, edge.idLabel, 'label label-relasi')
   if (edge.fromLabel) {
     gambarLabel(grup, edge.fromLabel.mult, 'label label-kecil', true)
@@ -183,7 +213,7 @@ function buatZoom(card, svg, model) {
   return { terapkan, jumlah }
 }
 
-function aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom }) {
+function aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom, marker }) {
   const boxes = model.boxes
   const legendAwal = model.legend.y
   boxes.forEach((box, i) => {
@@ -207,7 +237,7 @@ function aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom }) {
         model.labels = rute.labels
         model.width = Math.max(model.width, rute.width)
         lapisEdge.replaceChildren()
-        for (const edge of model.edges) gambarEdge(lapisEdge, edge)
+        for (const edge of model.edges) gambarEdge(lapisEdge, edge, marker)
         model.legend.y = rute.legendY
         legendNode.setAttribute('transform', `translate(0 ${rute.legendY - legendAwal})`)
         model.height = model.legend.y + model.legend.items.length * 16 + 50
@@ -242,11 +272,12 @@ function gambarDiagram(container, model, options) {
   const judul = svgEl('title')
   judul.textContent = 'Diagram class'
   svg.appendChild(judul)
+  const marker = defsPanah(svg)
 
   const lapisEdge = svgEl('g', { 'data-lapis': 'edges' })
   const lapisBox = svgEl('g', { 'data-lapis': 'boxes' })
   svg.append(lapisEdge, lapisBox)
-  const edgeNodes = model.edges.map((edge) => gambarEdge(lapisEdge, edge))
+  const edgeNodes = model.edges.map((edge) => gambarEdge(lapisEdge, edge, marker))
   const boxNodes = model.boxes.map((box) => gambarBox(lapisBox, box))
   const legendNode = gambarLegenda(svg, model.legend)
   scroll.appendChild(svg)
@@ -254,7 +285,7 @@ function gambarDiagram(container, model, options) {
   container.appendChild(card)
   const zoom = buatZoom(card, svg, model)
   if (options.drag !== false) {
-    aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom })
+    aktifkanDrag({ svg, model, boxNodes, lapisEdge, legendNode, zoom, marker })
   }
   return { svg, boxNodes, edgeNodes, lapisEdge, lapisBox, legendNode }
 }

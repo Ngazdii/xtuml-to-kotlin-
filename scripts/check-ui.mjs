@@ -110,6 +110,9 @@ function kodeEvaluasi(teks) {
       classReferentialSuffix: panel('class').textContent.includes('{R1}'),
       classExternal: panel('class').textContent.includes('«external»'),
       classPaths: panel('class').querySelectorAll('[data-relasi] path').length,
+      classArrowEnds: panel('class').querySelectorAll('[data-relasi] path[marker-end]').length,
+      classArrowStarts: panel('class').querySelectorAll('[data-relasi] path[marker-start]').length,
+      classMarkerDefs: panel('class').querySelectorAll('marker').length,
       stateDiagrams: panel('state').querySelectorAll('svg').length,
       stateNodes: panel('state').querySelectorAll('[data-state]').length,
       stateEdges: panel('state').querySelectorAll('[data-event]').length,
@@ -173,6 +176,8 @@ async function jalankan() {
         enumBoxes: panel.querySelectorAll('[data-kind="enum"]').length,
         classAssociative: panel.querySelectorAll('[data-associative="true"]').length,
         dashedAssocPath: Boolean(panel.querySelector('[data-associative="true"] path')),
+        classArrowEnds: panel.querySelectorAll('[data-relasi] path[marker-end]').length,
+        classArrowStarts: panel.querySelectorAll('[data-relasi] path[marker-start]').length,
       };
     })()`)
     const { root } = await cdp.kirim('DOM.getDocument')
@@ -232,6 +237,7 @@ async function jalankan() {
       classJudul: hasil.classHeading === 'Class',
       classBoxes: hasil.classBoxes === 5,
       classEdges: hasil.classEdges >= 4 && hasil.classPaths >= 4,
+      classArrow: hasil.classArrowEnds >= 4 && hasil.classMarkerDefs === 2,
       classSvg: hasil.classSvg === 1,
       classMeta: hasil.classMeta === 5,
       classTanpaState: !hasil.classSections.includes('State')
@@ -250,7 +256,9 @@ async function jalankan() {
         && dropdown.classBoxes === 13
         && dropdown.enumBoxes === 6
         && dropdown.classAssociative >= 1
-        && dropdown.dashedAssocPath,
+        && dropdown.dashedAssocPath
+        && dropdown.classArrowEnds >= 3
+        && dropdown.classArrowStarts >= 1,
       uploadBerhasil: unggahan.classBoxes === 5,
       xssTanpaElemen: aman.img === 0 && aman.onerror === 0,
       xssTertulisSebagaiTeks: aman.payloadTertulis && hasilXss.classBoxes === 1,
