@@ -83,10 +83,26 @@ test('v3: diagram class dan state terbangun untuk sistem_cafe_v3', () => {
   const hasil = compile(teks)
   const cd = hasil.diagrams.classDiagram
   // 5 external entity tanpa relasi tidak digambar di diagram class.
-  assert.equal(cd.boxes.length, 7)
+  // 6 enumerasi tampil sebagai kotak «enumeration» tanpa relasi.
+  assert.equal(cd.boxes.length, 13)
   assert.deepEqual(
-    cd.boxes.map((b) => b.name).sort(),
+    cd.boxes.filter((b) => b.kind !== 'enum').map((b) => b.name).sort(),
     ['Beverage', 'Food', 'KitchenTicket', 'MenuItem', 'Order', 'OrderItem', 'Table'],
+  )
+  const enumBoxes = cd.boxes.filter((b) => b.kind === 'enum')
+  assert.deepEqual(
+    enumBoxes.map((b) => b.name).sort(),
+    ['BeverageCategory', 'FoodCategory', 'OrderStatus', 'PaymentMethod', 'TableStatus', 'TicketStatus'],
+  )
+  for (const kotak of enumBoxes) {
+    assert.equal(kotak.stereotype, '«enumeration»')
+    assert.equal(kotak.meta, null)
+    assert.ok(kotak.sections.values.length > 0)
+  }
+  const orderStatus = cd.boxes.find((b) => b.name === 'OrderStatus')
+  assert.deepEqual(
+    orderStatus.sections.values.map((v) => v.text),
+    ['Draft', 'Submitted', 'InKitchen', 'Ready', 'Served', 'Paying', 'Paid', 'Cancelled'],
   )
   assert.equal(cd.boxes.some((b) => b.external), false)
   assert.deepEqual(cd.relations.map((r) => r.id), ['R1', 'R2', 'R3', 'R4'])

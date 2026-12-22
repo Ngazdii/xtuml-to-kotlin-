@@ -7,6 +7,7 @@ const PADDING = 12
 const ROW_H = 17
 const HEADER_H = 30
 const EXTERNAL_HEADER_H = 44
+const ENUM_HEADER_H = 40
 const SECTION_HEADER_H = 20
 const MIN_WIDTH = 150
 const MARGIN = 50
@@ -66,6 +67,31 @@ function metaKelas(k) {
   const id = k.id ?? ''
   const kl = k.kl ?? ''
   return `{${id},${kl}}`
+}
+
+function isiBoxEnum(e) {
+  return {
+    values: (e.values ?? []).map((v) => item(v)),
+  }
+}
+
+function ukuranBoxEnum(e, sections) {
+  const judulW = Math.max(lebarTeks(e.name), lebarTeks('«enumeration»')) + PADDING * 2
+  const nilaiW = Math.max(0, ...sections.values.map((v) => lebarTeks(v.text) + PADDING * 2))
+  const width = naikGrid(Math.max(MIN_WIDTH, judulW, nilaiW))
+  const divider1 = ENUM_HEADER_H
+  const valueBaselines = sections.values.map((_, i) => divider1 + 17 + i * ROW_H)
+  const height = naikGrid(divider1 + 14 + Math.max(1, sections.values.length) * ROW_H + 8)
+  return {
+    width,
+    height,
+    layout: {
+      stereotypeBaseline: 15,
+      titleBaseline: 31,
+      divider1,
+      valueBaselines,
+    },
+  }
 }
 
 function ukuranBox(k, sections, meta) {
@@ -863,10 +889,11 @@ function kelasUntukDiagram(classes, relationships) {
 export function buildClassModel(model) {
   const relationships = model?.relationships ?? []
   const classes = kelasUntukDiagram(model?.classes ?? [], relationships)
+  const enums = Array.isArray(model?.enums) ? model.enums : []
   const kelasAsosiatif = new Set(
     relationships.map((r) => r.associativeClass).filter((n) => typeof n === 'string' && n !== ''),
   )
-  const mentah = classes.map((k, index) => {
+  const mentahKelas = classes.map((k, index) => {
     const sections = isiBox(k)
     const meta = metaKelas(k)
     const ukuran = ukuranBox(k, sections, meta)
@@ -888,8 +915,30 @@ export function buildClassModel(model) {
       y: 0,
     }
   })
+  const mentahEnum = enums.map((e, index) => {
+    const sections = isiBoxEnum(e)
+    const ukuran = ukuranBoxEnum(e, sections)
+    return {
+      id: e.name,
+      name: e.name,
+      classId: e.id ?? null,
+      kl: null,
+      kind: 'enum',
+      active: false,
+      external: false,
+      associative: false,
+      meta: null,
+      stereotype: '«enumeration»',
+      sections,
+      ...ukuran,
+      order: classes.length + index,
+      x: 0,
+      y: 0,
+    }
+  })
+  const mentah = [...mentahKelas, ...mentahEnum]
   const petaMentah = new Map(mentah.map((b) => [b.name, b]))
-  const urutan = urutanBFS(classes, relationships)
+  const urutan = urutanBFS(mentah.map((b) => ({ name: b.name, kind: b.kind })), relationships)
   const boxes = urutan.map((nama, index) => ({ ...petaMentah.get(nama), order: index })).filter(Boolean)
   aturPosisi(boxes, relationships)
   const relations = relationships
@@ -928,6 +977,7 @@ function legenda() {
     { key: 'active', text: 'Active class' },
     { key: 'passive', text: 'Passive class' },
     { key: 'external', text: '«external»' },
+    { key: 'enum', text: '«enumeration»' },
     { key: 'skipped', text: 'relasi dilewati (putus-putus)' },
     { key: 'naming', text: '{I} atribut penamaan' },
     { key: 'referential', text: '{R1} atribut referential' },

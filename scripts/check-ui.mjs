@@ -170,6 +170,7 @@ async function jalankan() {
         values,
         source: document.getElementById('source').value.slice(0, 120),
         classBoxes: panel.querySelectorAll('[data-class]').length,
+        enumBoxes: panel.querySelectorAll('[data-kind="enum"]').length,
         classAssociative: panel.querySelectorAll('[data-associative="true"]').length,
         dashedAssocPath: Boolean(panel.querySelector('[data-associative="true"] path')),
       };
@@ -246,7 +247,8 @@ async function jalankan() {
       pilihanContoh: dropdown.ada
         && JSON.stringify(dropdown.values) === JSON.stringify(['', 'sistem_cafe_v3.json'])
         && dropdown.source.includes('cafe_order_management')
-        && dropdown.classBoxes === 7
+        && dropdown.classBoxes === 13
+        && dropdown.enumBoxes === 6
         && dropdown.classAssociative >= 1
         && dropdown.dashedAssocPath,
       uploadBerhasil: unggahan.classBoxes === 5,
