@@ -1,4 +1,4 @@
-# xtUML → Kotlin (JSON format kelompok)
+# xtUML(JSON) → Kotlin
 
 ## 1. Apa proyek ini
 
